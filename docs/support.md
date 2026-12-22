@@ -9,6 +9,15 @@ Please leave out your server's address and your password. For a security problem
 **What do I need?** A Jellyfin server with a Books library that has audiobooks in it, and an iPhone on iOS 17 or later.
 Earstead comes with no books.
 
+**How does the free trial work?** Everything is open for 7 days. Then one payment unlocks the app for life. There's no
+subscription, and nothing is charged unless you choose to unlock.
+
+**My trial ended. Are my books gone?** No. Your downloads and your place in each book are still on your iPhone, and come back
+when you unlock the app.
+
+**I already paid, but the app is locked.** Tap Restore purchase, with the same Apple Account you bought it with. For a refund,
+go to [reportaproblem.apple.com](https://reportaproblem.apple.com).
+
 **It can't find my server.** Check that your iPhone is on the same network, and add the port, as in `192.168.1.10:8096`. In
 iPhone Settings → Apps → Earstead, Local Network must be on.
 

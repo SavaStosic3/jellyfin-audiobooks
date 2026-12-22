@@ -73,7 +73,10 @@ final class Player {
         }
         remoteCommands()
         settingsChanged()
-        // Pick up where you left off: the last book you played is ready in the mini player.
+    }
+
+    /// Pick up where you left off: the last book you played is ready in the mini player.
+    func openLast() {
         let played = store.library.books.filter { $0.downloadState == .downloaded && $0.lastPlayedAt != nil }
         if let last = played.max(by: { $0.lastPlayedAt! < $1.lastPlayedAt! }) { open(last.id, play: false) }
     }
@@ -121,6 +124,7 @@ final class Player {
     /// Stops and forgets the book, as when its file is deleted.
     func close() {
         save()
+        player.pause()      // or the next book opened starts playing by itself
         player.replaceCurrentItem(with: nil)
         bookId = nil
         playing = false

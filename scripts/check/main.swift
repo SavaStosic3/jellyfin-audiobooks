@@ -105,6 +105,11 @@ let chapters = [Chapter(title: "A", start: 0), Chapter(title: "B", start: 20), C
 assert([0, 19, 19.6, 20, 45].map { Chapter.index(chapters, at: $0) } == [0, 0, 1, 1, 2])
 assert(Chapter.index([], at: 5) == nil)
 
+// The free trial: 7 days, a part day counting as one.
+let began = Date(timeIntervalSince1970: 1_800_000_000)
+assert([0, 1, 86400, 7 * 86400 - 1, 7 * 86400, 90 * 86400].map { trialDaysLeft(from: began, now: began.addingTimeInterval($0)) } == [7, 7, 6, 1, 0, 0])
+assert(dayCount(1) == "1 day" && dayCount(7) == "7 days")
+
 j.token = "revoked"
 await fails(.signedOut) { _ = try await j.books(userId: auth.userId) }
 

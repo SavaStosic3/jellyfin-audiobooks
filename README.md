@@ -89,6 +89,7 @@ swiftc -o "$TMPDIR/audiobooks-icon" Audiobooks/Style.swift scripts/icon/main.swi
 | `Downloads.swift` | Background downloads and the files on disk |
 | `Player.swift` | Playback, lock screen controls and the sleep timer |
 | `Views.swift`, `PlayerView.swift`, `Style.swift` | The screens |
+| `Unlock.swift`, `Welcome.swift` | The App Store version's welcome page, 7-day trial and one-time unlock. A copy you run from Xcode has nothing to buy |
 
 Bug reports and pull requests are welcome. GitHub runs the checks and a build on each pull request. Report security problems
 privately, with **Report a vulnerability** under the Security tab.

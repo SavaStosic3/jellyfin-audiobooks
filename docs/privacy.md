@@ -1,9 +1,9 @@
 # Earstead Privacy Policy
 
-Last updated: December 21, 2026
+Last updated: December 22, 2026
 
 **Earstead doesn't collect any data.** The developer receives nothing from the app: no account, no analytics, no ads, no
-tracking. The app talks to one place only, the Jellyfin server you sign in to.
+tracking. The app talks to the Jellyfin server you sign in to, and to Apple for the free trial and the purchase. Nobody else.
 
 ## What stays on your iPhone
 
@@ -29,6 +29,8 @@ An `https://` address protects this connection. A plain `http://` address, which
 ## Apple
 
 Apple handles the App Store, payments and TestFlight under [its own privacy policy](https://www.apple.com/legal/privacy/).
+The App Store version asks Apple whether you've started the free trial or bought the app. Apple's answer stays on your
+iPhone, and the developer never sees who you are or how you paid.
 If you've chosen to share app analytics with developers, Apple may show the developer crash reports and usage totals. They
 don't include your books or your server's details. If you send feedback through TestFlight, the developer sees what you send.
 

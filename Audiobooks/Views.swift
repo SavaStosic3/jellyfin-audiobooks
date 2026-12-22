@@ -406,6 +406,8 @@ enum Legal {
 
 struct SettingsView: View {
     let store: Store
+    @Environment(Unlock.self) private var unlock
+    @State private var showUnlock = false
     @State private var confirmSignOut = false
     @State private var confirmDeleteAll = false
     @AppStorage("wifiOnly") private var wifiOnly = true
@@ -418,6 +420,15 @@ struct SettingsView: View {
     var body: some View {
         let l = store.library
         Form {
+            if Unlock.applies {
+                Button { showUnlock = true } label: {
+                    LabeledContent { Text(unlock.owned ? "Unlocked" : "\(dayCount(unlock.daysLeft ?? 0)) left") } label: {
+                        Label(unlock.owned ? "Earstead" : "Free trial", systemImage: unlock.owned ? "checkmark.seal" : "clock").tint(accent.color)
+                    }
+                }
+                .tint(.primary)
+                .sheet(isPresented: $showUnlock) { UnlockView(unlock: unlock) }
+            }
             Section("Server") {
                 LabeledContent { Text(l.serverName) } label: { Label("Server", systemImage: "server.rack") }
                 LabeledContent { Text(l.server).lineLimit(1).truncationMode(.middle) } label: { Label("Address", systemImage: "network") }

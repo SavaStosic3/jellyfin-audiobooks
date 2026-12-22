@@ -140,6 +140,13 @@ nonisolated struct Chapter: Hashable, Sendable {
     }
 }
 
+/// Days left in the App Store version's 7-day trial, a part day counting as one. 0 once it's over.
+nonisolated func trialDaysLeft(from start: Date, now: Date) -> Int {
+    max(0, Int((start.addingTimeInterval(7 * 86400).timeIntervalSince(now) / 86400).rounded(.up)))
+}
+
+nonisolated func dayCount(_ n: Int) -> String { n == 1 ? "1 day" : "\(n) days" }
+
 nonisolated enum JellyfinError: LocalizedError, Equatable {
     case unreachable, needsHTTPS, notJellyfin, wrongPassword, signedOut, http(Int)
 
