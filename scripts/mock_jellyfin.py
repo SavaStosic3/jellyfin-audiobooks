@@ -7,7 +7,7 @@ Downloads are real speech made with macOS `say`, sent slowly (about 15 s each) s
 they resume from a Range header. The Long Walk Home has four chapters (needs ffmpeg). Untold Stories and
 Winter Harbour refuse to download, as Jellyfin does without download permission.
 """
-import email.utils, json, os, re, shutil, struct, subprocess, sys, tempfile, time, zlib
+import email.utils, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 USER, PASSWORD, TOKEN, USER_ID = "tester", "test-password-1", "mock-token", "u1"  # test values only
@@ -27,7 +27,15 @@ FILES = {"b1": "The Long Walk Home.m4b", "b2": "Rivers of Glass.m4a"}  # b2's li
 CHAPTERS = {"b1": ["The Road", "The River", "The Hill", "Home"]}
 
 
+MAKING = threading.Lock()  # one at a time: a download waits for its audio rather than making it twice
+
+
 def audio(book_id):
+    with MAKING:
+        return make_audio(book_id)
+
+
+def make_audio(book_id):
     """A few minutes of speech for the book, made once and kept in the temp folder."""
     path = os.path.join(tempfile.gettempdir(), f"mock-jellyfin-{book_id}.m4a")
     if not os.path.exists(path):
@@ -136,7 +144,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8096
-    for book_id in FILES:
-        audio(book_id)
+    # Made while the server already answers: `say` can take minutes on a Mac in the cloud, and the checks need no audio.
+    threading.Thread(target=lambda: [audio(b) for b in FILES], daemon=True).start()
     print(f"Mock Jellyfin on http://127.0.0.1:{port}", flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
