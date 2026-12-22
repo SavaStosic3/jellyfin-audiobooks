@@ -109,17 +109,23 @@ struct ChaptersView: View {
     var body: some View {
         let current = player.chapterIndex
         NavigationStack {
-            List(Array(player.chapters.enumerated()), id: \.offset) { i, c in
-                Button { player.seek(c.start); dismiss() } label: {
-                    HStack {
-                        Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(.tint)
-                            .opacity(i == current ? 1 : 0).accessibilityHidden(true)
-                        Text(c.title).fontWeight(i == current ? .semibold : .regular).foregroundStyle(Color.primary)
-                        Spacer()
-                        Text(clock(player.chapterEnd(i) - c.start)).monospacedDigit().foregroundStyle(Color.secondary)
+            ScrollViewReader { list in
+                List(Array(player.chapters.enumerated()), id: \.offset) { i, c in
+                    Button { player.seek(c.start); dismiss() } label: {
+                        HStack {
+                            Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(.tint)
+                                .opacity(i == current ? 1 : 0).accessibilityHidden(true)
+                            Text(c.title).fontWeight(i == current ? .semibold : .regular).foregroundStyle(Color.primary)
+                            Spacer()
+                            Text(clock(player.chapterEnd(i) - c.start)).monospacedDigit().foregroundStyle(Color.secondary)
+                        }
                     }
+                    .accessibilityAddTraits(i == current ? .isSelected : [])
                 }
-                .accessibilityAddTraits(i == current ? .isSelected : [])
+                .task {      // long books: start at the chapter you're in, once the sheet has settled at its half height
+                    try? await Task.sleep(for: .milliseconds(50))
+                    if let current { list.scrollTo(current, anchor: .center) }
+                }
             }
             .navigationTitle("Chapters").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }

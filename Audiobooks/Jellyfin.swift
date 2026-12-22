@@ -16,6 +16,7 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var queuedAt: Date?              // downloads go in tap order
     var downloadError: String?       // why the last download failed
     var finishedAt: Date?            // listened to the end; cleared when played again
+    var genres: [String]?            // optional, as any new field must be: a library.json from before still loads
 
     /// How far to go back when play starts again after a pause: nothing after a short one, more the longer it was,
     /// so you catch the thread.
@@ -30,11 +31,26 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
         let ids = Set(server.map(\.id))
         return server.map { s in
             guard var b = old[s.id] else { return s }
-            (b.title, b.author, b.sizeBytes) = (s.title, s.author, s.sizeBytes)
+            (b.title, b.author, b.sizeBytes, b.genres) = (s.title, s.author, s.sizeBytes, s.genres)
             if b.downloadState != .downloaded { (b.fileExtension, b.durationSeconds) = (s.fileExtension, s.durationSeconds) }
             // a downloaded file keeps its own type and length
             return b
         } + local.filter { !ids.contains($0.id) && $0.downloadState == .downloaded }
+    }
+}
+
+/// An author and their books, in the order given.
+nonisolated struct Author: Identifiable, Sendable {
+    let name: String        // empty when the server gives none
+    let books: [Book]
+    var id: String { name }
+
+    static func title(_ name: String) -> String { name.isEmpty ? "Unknown author" : name }
+
+    /// By name; books with no author come last.
+    static func group(_ books: [Book]) -> [Author] {
+        Dictionary(grouping: books, by: \.author).map { Author(name: $0, books: $1) }
+            .sorted { $0.name.isEmpty != $1.name.isEmpty ? $1.name.isEmpty : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
 
@@ -135,11 +151,11 @@ nonisolated struct Jellyfin: Sendable {
         struct Page: Decodable { let Items: [Item] }
         struct Item: Decodable {
             let Id: String; let Name: String?; let AlbumArtist: String?; let Artists: [String]?
-            let RunTimeTicks: Int64?; let Container: String?; let MediaSources: [Source]?
+            let RunTimeTicks: Int64?; let Container: String?; let MediaSources: [Source]?; let Genres: [String]?
         }
         struct Source: Decodable { let Size: Int64?; let Path: String?; let Container: String? }
         let data = try await send("GET", "Users/\(userId)/Items", ["IncludeItemTypes": "AudioBook", "Recursive": "true",
-                                                                    "SortBy": "SortName", "Fields": "MediaSources"])
+                                                                    "SortBy": "SortName", "Fields": "MediaSources,Genres"])
         return try JSONDecoder().decode(Page.self, from: data).Items.compactMap { i in
             // The id and extension become a file name: letters, digits and dashes only.
             guard !i.Id.isEmpty, i.Id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) else { return nil }
@@ -149,7 +165,7 @@ nonisolated struct Jellyfin: Sendable {
             let ext = fromPath.isEmpty ? (s?.Container ?? i.Container ?? "m4b").split(separator: ",").first.map(String.init) ?? "m4b" : fromPath
             return Book(id: i.Id, title: i.Name ?? "Untitled",
                         author: [i.AlbumArtist, i.Artists?.first].compactMap { $0 }.first { !$0.isEmpty } ?? "",
-                        durationSeconds: Double(i.RunTimeTicks ?? 0) / 10_000_000, sizeBytes: s?.Size ?? 0, fileExtension: ext.lowercased().filter { $0.isLetter || $0.isNumber })
+                        durationSeconds: Double(i.RunTimeTicks ?? 0) / 10_000_000, sizeBytes: s?.Size ?? 0, fileExtension: ext.lowercased().filter { $0.isLetter || $0.isNumber }, genres: i.Genres)
         }
     }
 

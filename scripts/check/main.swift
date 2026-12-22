@@ -43,6 +43,16 @@ assert(books.map(\.fileExtension) == ["m4b", "mp3", "mov"])
 assert(books[0].durationSeconds == 12 * 3600 + 5 * 60 && books[0].sizeBytes == 312_000_000)
 assert(j.cover("b1", width: 168).absoluteString == "http://127.0.0.1:8097/Items/b1/Images/Primary?maxWidth=168")
 
+assert(books.map(\.genres) == [["Adventure", "Fiction"], ["Fiction"], nil])
+
+// Authors by name, unknown last.
+let authors = Author.group([books[2], books[1], books[0], books[1]])
+assert(authors.map(\.name) == ["Ada Lane", "Ben Ortiz", ""] && authors[1].books.count == 2)
+
+// A library.json from before genres were kept still loads.
+let old = #"{"id":"x","title":"T","author":"A","durationSeconds":1,"sizeBytes":1,"fileExtension":"m4b","downloadState":"downloaded","positionSeconds":5}"#
+assert(try! JSONDecoder().decode(Book.self, from: Data(old.utf8)).positionSeconds == 5)
+
 // A refresh keeps what this iPhone knows; a downloaded book the server dropped stays.
 var mine = books
 mine[0].downloadState = .downloaded
@@ -56,6 +66,7 @@ mine.append(Book(id: "gone2", title: "Gone too", author: "", durationSeconds: 1,
 var fresh = books
 fresh[0].title = "The Long Walk Home (Unabridged)"
 let merged = Book.merge(server: fresh, local: mine)
+assert(merged[0].genres == ["Adventure", "Fiction"])
 assert(merged.map(\.id) == ["b1", "b2", "b3", "gone"])
 assert(merged[0].title == "The Long Walk Home (Unabridged)" && merged[0].fileExtension == "m4a" && merged[0].positionSeconds == 600)
 assert(merged[1].downloadState == .queued && merged[2].downloadState == .none)

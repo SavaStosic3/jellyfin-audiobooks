@@ -77,18 +77,20 @@ struct SignInView: View {
 }
 
 struct LibraryView: View {
-    enum Shelf: String, CaseIterable { case all = "All", downloaded = "Downloaded", finished = "Finished" }
+    enum Shelf: String, CaseIterable { case all = "All", downloaded = "Downloaded", finished = "Finished", authors = "Authors" }
 
     let store: Store
     @State private var shelf = Shelf.all
     @State private var search = ""
-    @State private var asking: Book?           // "Download (312 MB)?"
+    @State private var genre: String?
+    @State private var author: String?
     @State private var showPlayer = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         let books = store.library.books.filter {
             (shelf != .downloaded || $0.downloadState == .downloaded) && (shelf != .finished || $0.finishedAt != nil)
+                && (genre == nil || $0.genres?.contains(genre!) == true) && (author == nil || $0.author == author)
                 && (search.isEmpty || $0.title.localizedStandardContains(search) || $0.author.localizedStandardContains(search))
         }
         NavigationStack {
@@ -98,6 +100,12 @@ struct LibraryView: View {
                         ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
+                    if genre != nil || author != nil {
+                        HStack {
+                            if let genre { chip(genre) { self.genre = nil } }
+                            if let author { chip(Author.title(author)) { self.author = nil } }
+                        }
+                    }
                     if store.offline {
                         Label("Offline. This is the list from your last visit.", systemImage: "wifi.slash")
                             .font(.subheadline).foregroundStyle(.orange)
@@ -106,32 +114,24 @@ struct LibraryView: View {
                 }
                 .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
                 .listRowSeparator(.hidden)
-                ForEach(books) { b in
-                    BookRow(book: b, cover: store.cover(b), progress: store.progress[b.id]) { store.download(b.id) }
-                        .contentShape(.rect)
-                        .onTapGesture {
-                            if b.downloadState == .downloaded { store.player.open(b.id); showPlayer = true }
-                            else if [.none, .failed].contains(b.downloadState) { asking = b }
-                        }
-                        .opacity(store.offline && b.downloadState != .downloaded ? 0.4 : 1)
-                        .swipeActions {
-                            if b.downloadState != .none {
-                                Button { store.remove(b.id) } label: {     // not .destructive: the row stays, only the file goes
-                                    b.downloadState == .downloaded ? Label("Delete", systemImage: "trash") : Label("Cancel", systemImage: "xmark")
-                                }
-                                .tint(.red)
-                            }
-                        }
+                if shelf == .authors {
+                    ForEach(Author.group(books)) { a in
+                        NavigationLink { AuthorView(store: store, author: a.name) { showPlayer = true } } label: { AuthorRow(author: a) }
+                    }
+                } else {
+                    ForEach(books) { b in BookItem(store: store, book: b) { showPlayer = true } }
                 }
-            }
-            .confirmationDialog(asking.map { $0.sizeBytes > 0 ? "Download (\(size($0.sizeBytes)))?" : "Download?" } ?? "",
-                                isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
-                                titleVisibility: .visible, presenting: asking) { b in
-                Button("Download") { store.download(b.id) }
             }
             .overlay {
                 if books.isEmpty {
                     if !search.isEmpty { ContentUnavailableView.search(text: search) }
+                    else if genre != nil || author != nil {
+                        ContentUnavailableView {
+                            Label("No matching books", systemImage: "line.3.horizontal.decrease.circle")
+                        } actions: {
+                            Button("Clear filters", action: clearFilters)
+                        }
+                    }
                     else if store.refreshing { ProgressView() }
                     else if shelf == .downloaded { ContentUnavailableView("Nothing downloaded yet", systemImage: "arrow.down.circle") }
                     else if shelf == .finished {
@@ -152,6 +152,7 @@ struct LibraryView: View {
             .onChange(of: phase) { if phase == .active { Task { await store.refresh() } } }      // back from another app
             .navigationTitle("Library")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { filterMenu }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { SettingsView(store: store) } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
@@ -160,6 +161,107 @@ struct LibraryView: View {
         }
         .safeAreaInset(edge: .bottom) { MiniPlayer(player: store.player) { showPlayer = true } }    // on Settings too
         .sheet(isPresented: $showPlayer) { PlayerView(player: store.player) }
+    }
+
+    /// Genre and author, each a submenu; the choices are what the library has.
+    private var filterMenu: some View {
+        let genres = Set(store.library.books.flatMap { $0.genres ?? [] }).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let on = genre != nil || author != nil
+        return Menu {
+            if !genres.isEmpty {
+                Picker("Genre", selection: $genre) {
+                    Text("All genres").tag(String?.none)
+                    ForEach(genres, id: \.self) { Text($0).tag(Optional($0)) }
+                }
+                .pickerStyle(.menu)
+            }
+            Picker("Author", selection: $author) {
+                Text("All authors").tag(String?.none)
+                ForEach(Author.group(store.library.books)) { Text(Author.title($0.name)).tag(Optional($0.name)) }
+            }
+            .pickerStyle(.menu)
+            if on { Button("Clear filters", systemImage: "xmark", action: clearFilters) }
+        } label: {
+            Image(systemName: on ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .accessibilityLabel("Filter").accessibilityValue(on ? "On" : "Off")
+    }
+
+    private func clearFilters() { (genre, author) = (nil, nil) }
+
+    /// A filter that's on; tap to take it off.
+    private func chip(_ name: String, remove: @escaping () -> Void) -> some View {
+        Button(action: remove) {
+            HStack(spacing: 5) { Text(name).lineLimit(1); Image(systemName: "xmark").font(.caption2.bold()) }
+        }
+        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+        .accessibilityLabel("Remove filter, \(name)")
+    }
+}
+
+/// An author in the Authors list: name, and how many books.
+struct AuthorRow: View {
+    let author: Author
+
+    var body: some View {
+        let downloaded = author.books.count { $0.downloadState == .downloaded }
+        VStack(alignment: .leading, spacing: 3) {
+            Text(Author.title(author.name)).font(.headline)
+            Text("\(author.books.count) \(author.books.count == 1 ? "book" : "books")" + (downloaded > 0 ? " · \(downloaded) downloaded" : ""))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// One author's books: the downloaded ones, ready to play, then the rest.
+struct AuthorView: View {
+    let store: Store
+    let author: String
+    let openPlayer: () -> Void
+
+    var body: some View {
+        let books = store.library.books.filter { $0.author == author }
+        let downloaded = books.filter { $0.downloadState == .downloaded }, rest = books.filter { $0.downloadState != .downloaded }
+        List {
+            if !downloaded.isEmpty {
+                Section("Downloaded") { ForEach(downloaded) { BookItem(store: store, book: $0, openPlayer: openPlayer) } }
+            }
+            if !rest.isEmpty {
+                Section("Not downloaded") { ForEach(rest) { BookItem(store: store, book: $0, openPlayer: openPlayer) } }
+            }
+        }
+        .navigationTitle(Author.title(author))
+    }
+}
+
+/// A book's row with what it does: tap to play, or to download after asking; swipe to delete or cancel.
+struct BookItem: View {
+    let store: Store
+    let book: Book
+    let openPlayer: () -> Void
+    @State private var asking = false           // "Download (312 MB)?"
+
+    var body: some View {
+        BookRow(book: book, cover: store.cover(book), progress: store.progress[book.id]) { store.download(book.id) }
+            .contentShape(.rect)
+            .onTapGesture {
+                if book.downloadState == .downloaded { store.player.open(book.id); openPlayer() }
+                else if [.none, .failed].contains(book.downloadState) { asking = true }
+            }
+            .opacity(store.offline && book.downloadState != .downloaded ? 0.4 : 1)
+            .swipeActions {
+                if book.downloadState != .none {
+                    Button { store.remove(book.id) } label: {     // not .destructive: the row stays, only the file goes
+                        book.downloadState == .downloaded ? Label("Delete", systemImage: "trash") : Label("Cancel", systemImage: "xmark")
+                    }
+                    .tint(.red)
+                }
+            }
+            .confirmationDialog(book.sizeBytes > 0 ? "Download (\(size(book.sizeBytes)))?" : "Download?", isPresented: $asking,
+                                titleVisibility: .visible) {
+                Button("Download") { store.download(book.id) }
+            }
     }
 }
 

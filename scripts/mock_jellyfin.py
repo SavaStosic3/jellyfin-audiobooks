@@ -12,9 +12,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 USER, PASSWORD, TOKEN, USER_ID = "tester", "test-password-1", "mock-token", "u1"  # test values only
 BOOKS = [  # one with AlbumArtist, one with only Artists, one with neither and no Path
-    {"Id": "b1", "Name": "The Long Walk Home", "AlbumArtist": "Ada Lane", "RunTimeTicks": 12 * 3600 * 10**7 + 5 * 60 * 10**7,
+    {"Id": "b1", "Name": "The Long Walk Home", "AlbumArtist": "Ada Lane", "Genres": ["Adventure", "Fiction"], "RunTimeTicks": 12 * 3600 * 10**7 + 5 * 60 * 10**7,
      "MediaSources": [{"Size": 312_000_000, "Path": "/books/Ada Lane/The Long Walk Home.m4b", "Container": "m4b"}]},
-    {"Id": "b2", "Name": "Rivers of Glass", "Artists": ["Ben Ortiz"], "RunTimeTicks": 45 * 60 * 10**7,
+    {"Id": "b2", "Name": "Rivers of Glass", "Artists": ["Ben Ortiz"], "Genres": ["Fiction"], "RunTimeTicks": 45 * 60 * 10**7,
      "MediaSources": [{"Size": 41_000_000, "Path": "/books/Rivers of Glass.mp3", "Container": "mp3"}]},
     {"Id": "b3", "Name": "Untold Stories", "AlbumArtist": "", "RunTimeTicks": 3 * 3600 * 10**7,
      "MediaSources": [{"Size": 98_000_000, "Container": "mov,mp4,m4a"}]},
