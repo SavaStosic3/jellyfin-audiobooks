@@ -161,6 +161,7 @@ struct LibraryView: View {
                 }
             }
             .listSectionSpacing(.compact)
+            .miniPlayer(store.player) { showPlayer = true }
             .searchable(text: $search, prompt: "Title or author")
             .refreshable { await store.refresh() }
             .task { await store.refresh() }
@@ -169,13 +170,17 @@ struct LibraryView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { filterMenu }
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { SettingsView(store: store) } label: { Image(systemName: "gearshape") }
+                    NavigationLink { SettingsView(store: store) { showPlayer = true } } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) { MiniPlayer(player: store.player) { showPlayer = true } }    // on Settings too
         .sheet(isPresented: $showPlayer) { PlayerView(player: store.player) }
+        .onOpenURL { url in         // a tap on a widget: its book, ready to play
+            let id = url.lastPathComponent
+            if id != store.player.bookId { store.player.pause(); store.player.open(id, play: false) }
+            showPlayer = store.player.bookId == id
+        }
     }
 
     /// Genre, author and series, each a submenu; the choices are what the library has.
@@ -263,6 +268,7 @@ struct AuthorView: View {
                 Section("Not downloaded") { ForEach(rest) { BookItem(store: store, book: $0, openPlayer: openPlayer) } }
             }
         }
+        .miniPlayer(store.player, open: openPlayer)
         .navigationTitle(Author.title(author))
     }
 }
@@ -276,6 +282,7 @@ struct SeriesView: View {
     var body: some View {
         let series = Series.group(store.library.books).first { $0.id == id }
         List(series?.books ?? []) { BookItem(store: store, book: $0, inSeries: true, openPlayer: openPlayer) }
+            .miniPlayer(store.player, open: openPlayer)
             .navigationTitle(series?.name ?? "Series")
     }
 }
@@ -362,13 +369,7 @@ struct BookRow: View {
         .padding(.vertical, 2)
     }
 
-    /// "Finished", "2 hr, 10 min left" once started, or the length.
-    private var detail: String? {
-        if book.finishedAt != nil { return "Finished" }
-        guard book.durationSeconds > 0 else { return nil }
-        if book.positionSeconds > 0 { return duration(max(book.durationSeconds - book.positionSeconds, 60)) + " left" }
-        return duration(book.durationSeconds)
-    }
+    private var detail: String? { book.finishedAt != nil ? "Finished" : timeLeft(book.positionSeconds, of: book.durationSeconds) }
 
     @ViewBuilder private var control: some View {
         switch book.downloadState {
@@ -406,6 +407,7 @@ enum Legal {
 
 struct SettingsView: View {
     let store: Store
+    let openPlayer: () -> Void
     @Environment(Unlock.self) private var unlock
     @State private var showUnlock = false
     @State private var confirmSignOut = false
@@ -501,6 +503,7 @@ struct SettingsView: View {
                 Link("Help and support", destination: Legal.support)
             }
         }
+        .miniPlayer(store.player, open: openPlayer)
         .navigationTitle("Settings")
     }
 }

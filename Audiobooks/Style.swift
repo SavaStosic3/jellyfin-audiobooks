@@ -123,7 +123,13 @@ struct Ring: View {
 /// "312 MB".
 func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
 
+/// "2 hr, 10 min left" once started, else the length. Nil when that isn't known.
+func timeLeft(_ position: Double, of length: Double, width: Duration.UnitsFormatStyle.UnitWidth = .abbreviated) -> String? {
+    guard length > 0 else { return nil }
+    return position > 0 ? duration(max(length - position, 60), width: width) + " left" : duration(length, width: width)
+}
+
 /// "12 hr, 5 min".
-func duration(_ seconds: Double) -> String {
-    Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+func duration(_ seconds: Double, width: Duration.UnitsFormatStyle.UnitWidth = .abbreviated) -> String {
+    Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: width))
 }

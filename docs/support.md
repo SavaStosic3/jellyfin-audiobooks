@@ -29,6 +29,9 @@ not on Wi-Fi, turn off **Download on Wi-Fi only** in Earstead's settings.
 
 **Can I stream a book?** No. Earstead plays downloaded books, so they work anywhere.
 
+**How do I add a widget?** Hold an empty spot on your Home Screen, tap Edit → Add Widget and search for Earstead. For the Lock
+Screen, hold it, tap Customize → Lock Screen, then tap the space under the clock.
+
 **My series aren't grouped.** Lay the folders out as `Author/Series/Book`, with a number at the start of each book's name, as in
 `02 - Title`.
 

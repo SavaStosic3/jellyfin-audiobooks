@@ -133,6 +133,14 @@ struct ChaptersView: View {
     }
 }
 
+extension View {
+    /// Goes on every page, not once around them all: that covers the search field, at the bottom since iOS 26, and a
+    /// page's last row.
+    func miniPlayer(_ player: Player, open: @escaping () -> Void) -> some View {
+        safeAreaInset(edge: .bottom) { MiniPlayer(player: player, open: open) }
+    }
+}
+
 /// The book that's loaded, at the bottom of the screen: tap for the full player.
 struct MiniPlayer: View {
     let player: Player

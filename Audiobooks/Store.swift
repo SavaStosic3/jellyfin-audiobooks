@@ -16,7 +16,7 @@ nonisolated struct Library: Codable, Sendable {
 /// and the books in Books/. Downloads are in Downloads.swift.
 @Observable
 @MainActor final class Store: NSObject, URLSessionDownloadDelegate {     // the delegate methods are in Downloads.swift
-    var library: Library { didSet { save() } }
+    var library: Library { didSet { save(); player.updateWidgets() } }
     private(set) var token = Keychain.token
     private(set) var offline = false
     private(set) var refreshing = false
@@ -72,6 +72,7 @@ nonisolated struct Library: Codable, Sendable {
         for b in library.books where [.queued, .downloading].contains(b.downloadState) { remove(b.id) }    // they need the token
         Keychain.token = nil
         token = nil
+        player.updateWidgets()
     }
 
     func refresh() async {

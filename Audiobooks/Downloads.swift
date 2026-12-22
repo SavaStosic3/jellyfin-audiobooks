@@ -34,6 +34,7 @@ extension Store {
             guard let url = client()?.cover(id, width: 600), let (data, r) = try? await URLSession.shared.data(from: url),
                   (r as? HTTPURLResponse)?.statusCode == 200 else { return }
             try? data.write(to: file(id, "jpg"))
+            player.updateWidgets()      // the book may have finished first
         }
         start(id)
     }
