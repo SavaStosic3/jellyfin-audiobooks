@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/icon.png" width="112" alt="Audiobooks app icon: headphones inside a progress ring">
+<img src="docs/icon.png" width="112" alt="Earstead app icon: headphones inside a progress ring">
 
-# Audiobooks
+# Earstead
 
 **Your Jellyfin audiobooks on your iPhone, offline.**
 
@@ -56,6 +56,9 @@ You need a Mac with Xcode 26 or later, an iPhone on iOS 17 or later, and a Jelly
 - Chapters come from the marks inside the file, as most `.m4b` books have.
 - Your place stays on the iPhone. It isn't sent back to Jellyfin.
 - It keeps one server and one user at a time.
+- The project was called Audiobooks before version 1.1, and the code still uses that name.
+
+See also [help and support](docs/support.md), the [privacy policy](docs/privacy.md) and the [terms of use](docs/terms.md).
 
 ## Development
 
