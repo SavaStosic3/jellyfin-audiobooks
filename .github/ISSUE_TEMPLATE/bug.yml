@@ -1,0 +1,36 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **This page is public:** leave out your server's address, your username and your password, and check screenshots for them too.
+        For a security problem, use **Report a vulnerability** under the Security tab instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The steps that lead to it help the most.
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: iPhone and iOS version
+      placeholder: iPhone 16 Pro, iOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: App and Jellyfin versions
+      description: Both are at the bottom of the app's Settings.
+      placeholder: App 1.0, Jellyfin 12.4.0
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: Kind of audiobook file, if it matters
+      placeholder: .m4b, one file per book

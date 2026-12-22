@@ -87,7 +87,8 @@ swiftc -o "$TMPDIR/audiobooks-icon" Audiobooks/Style.swift scripts/icon/main.swi
 | `Player.swift` | Playback, lock screen controls and the sleep timer |
 | `Views.swift`, `PlayerView.swift`, `Style.swift` | The screens |
 
-Bug reports and pull requests are welcome.
+Bug reports and pull requests are welcome. GitHub runs the checks and a build on each pull request. Report security problems
+privately, with **Report a vulnerability** under the Security tab.
 
 ## License
 
