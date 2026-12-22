@@ -20,7 +20,7 @@ struct SignInView: View {
         Form {
             VStack(spacing: 10) {
                 AppMark()
-                Text("Audiobooks").font(.largeTitle.bold())
+                Text("Earstead").font(.largeTitle.bold())
                 Text("Your Jellyfin audiobooks, offline.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity).padding(.top, 40).listRowBackground(Color.clear)
@@ -48,6 +48,8 @@ struct SignInView: View {
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .disabled(!ready)
                 if let error = error ?? store.error { Text(error).foregroundStyle(.red) }
+                Text("By signing in, you agree to the [Terms of Use](\(Legal.terms)) and [Privacy Policy](\(Legal.privacy)).")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0)).listRowSeparator(.hidden)
         }
@@ -396,6 +398,12 @@ struct BookRow: View {
     }
 }
 
+/// The pages in docs/, which the App Store listing links to as well.
+enum Legal {
+    static let docs = URL(string: "https://github.com/SavaStosic3/jellyfin-audiobooks/blob/main/docs/")!
+    static let privacy = docs.appending(path: "privacy.md"), terms = docs.appending(path: "terms.md"), support = docs.appending(path: "support.md")
+}
+
 struct SettingsView: View {
     let store: Store
     @State private var confirmSignOut = false
@@ -477,6 +485,9 @@ struct SettingsView: View {
             Section("About") {
                 LabeledContent("App version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 LabeledContent("Jellyfin version", value: l.serverVersion)
+                Link("Privacy Policy", destination: Legal.privacy)
+                Link("Terms of Use", destination: Legal.terms)
+                Link("Help and support", destination: Legal.support)
             }
         }
         .navigationTitle("Settings")

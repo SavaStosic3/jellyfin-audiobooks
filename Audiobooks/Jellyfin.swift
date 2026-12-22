@@ -173,7 +173,7 @@ nonisolated struct Jellyfin: Sendable {
     }
 
     var authorization: String {
-        let parts = [("Client", "Audiobooks"), ("Device", device), ("DeviceId", deviceId), ("Version", "1.0"), ("Token", token)]
+        let parts = [("Client", "Earstead"), ("Device", device), ("DeviceId", deviceId), ("Version", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"), ("Token", token)]
         return "MediaBrowser " + parts.compactMap { k, v in v.map { "\(k)=\"\($0)\"" } }.joined(separator: ", ")
     }
 
