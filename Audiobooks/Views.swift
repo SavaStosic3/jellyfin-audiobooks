@@ -84,15 +84,20 @@ struct LibraryView: View {
     @State private var search = ""
     @State private var genre: String?
     @State private var author: String?
+    @State private var series: String?          // a seriesId
     @State private var showPlayer = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let books = store.library.books.filter {
+        let filtered = genre != nil || author != nil || series != nil
+        let matching = store.library.books.filter {
             (shelf != .downloaded || $0.downloadState == .downloaded) && (shelf != .finished || $0.finishedAt != nil)
                 && (genre == nil || $0.genres?.contains(genre!) == true) && (author == nil || $0.author == author)
-                && (search.isEmpty || $0.title.localizedStandardContains(search) || $0.author.localizedStandardContains(search))
+                && (series == nil || $0.seriesId == series)
+                && (search.isEmpty || [$0.title, $0.author, $0.series ?? ""].contains { $0.localizedStandardContains(search) })
         }
+        let books = series == nil ? matching : Series.inOrder(matching)
+        let recent = shelf == .all && !filtered && search.isEmpty ? Book.recent(books) : []
         NavigationStack {
             List {
                 Section {
@@ -100,10 +105,11 @@ struct LibraryView: View {
                         ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
-                    if genre != nil || author != nil {
+                    if filtered {
                         HStack {
                             if let genre { chip(genre) { self.genre = nil } }
                             if let author { chip(Author.title(author)) { self.author = nil } }
+                            if let s = Series.group(store.library.books).first(where: { $0.id == series }) { chip(s.name) { series = nil } }
                         }
                     }
                     if store.offline {
@@ -116,16 +122,23 @@ struct LibraryView: View {
                 .listRowSeparator(.hidden)
                 if shelf == .authors {
                     ForEach(Author.group(books)) { a in
-                        NavigationLink { AuthorView(store: store, author: a.name) { showPlayer = true } } label: { AuthorRow(author: a) }
+                        NavigationLink { AuthorView(store: store, author: a.name) { showPlayer = true } } label: { GroupRow(title: Author.title(a.name), books: a.books) }
                     }
                 } else {
-                    ForEach(books) { b in BookItem(store: store, book: b) { showPlayer = true } }
+                    if !recent.isEmpty {
+                        Section("Continue listening") { ForEach(recent) { b in BookItem(store: store, book: b) { showPlayer = true } } }
+                    }
+                    Section {
+                        ForEach(books) { b in BookItem(store: store, book: b, inSeries: series != nil) { showPlayer = true } }
+                    } header: {
+                        if !recent.isEmpty { Text("All books") }
+                    }
                 }
             }
             .overlay {
                 if books.isEmpty {
                     if !search.isEmpty { ContentUnavailableView.search(text: search) }
-                    else if genre != nil || author != nil {
+                    else if filtered {
                         ContentUnavailableView {
                             Label("No matching books", systemImage: "line.3.horizontal.decrease.circle")
                         } actions: {
@@ -163,10 +176,11 @@ struct LibraryView: View {
         .sheet(isPresented: $showPlayer) { PlayerView(player: store.player) }
     }
 
-    /// Genre and author, each a submenu; the choices are what the library has.
+    /// Genre, author and series, each a submenu; the choices are what the library has.
     private var filterMenu: some View {
         let genres = Set(store.library.books.flatMap { $0.genres ?? [] }).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        let on = genre != nil || author != nil
+        let allSeries = Series.group(store.library.books)
+        let on = genre != nil || author != nil || series != nil
         return Menu {
             if !genres.isEmpty {
                 Picker("Genre", selection: $genre) {
@@ -180,6 +194,13 @@ struct LibraryView: View {
                 ForEach(Author.group(store.library.books)) { Text(Author.title($0.name)).tag(Optional($0.name)) }
             }
             .pickerStyle(.menu)
+            if !allSeries.isEmpty {
+                Picker("Series", selection: $series) {
+                    Text("All series").tag(String?.none)
+                    ForEach(allSeries) { Text($0.name).tag(Optional($0.id)) }
+                }
+                .pickerStyle(.menu)
+            }
             if on { Button("Clear filters", systemImage: "xmark", action: clearFilters) }
         } label: {
             Image(systemName: on ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
@@ -187,7 +208,7 @@ struct LibraryView: View {
         .accessibilityLabel("Filter").accessibilityValue(on ? "On" : "Off")
     }
 
-    private func clearFilters() { (genre, author) = (nil, nil) }
+    private func clearFilters() { (genre, author, series) = (nil, nil, nil) }
 
     /// A filter that's on; tap to take it off.
     private func chip(_ name: String, remove: @escaping () -> Void) -> some View {
@@ -199,22 +220,23 @@ struct LibraryView: View {
     }
 }
 
-/// An author in the Authors list: name, and how many books.
-struct AuthorRow: View {
-    let author: Author
+/// An author or a series in a list: name, and how many books.
+struct GroupRow: View {
+    let title: String
+    let books: [Book]
 
     var body: some View {
-        let downloaded = author.books.count { $0.downloadState == .downloaded }
+        let downloaded = books.count { $0.downloadState == .downloaded }
         VStack(alignment: .leading, spacing: 3) {
-            Text(Author.title(author.name)).font(.headline)
-            Text("\(author.books.count) \(author.books.count == 1 ? "book" : "books")" + (downloaded > 0 ? " · \(downloaded) downloaded" : ""))
+            Text(title).font(.headline)
+            Text("\(books.count) \(books.count == 1 ? "book" : "books")" + (downloaded > 0 ? " · \(downloaded) downloaded" : ""))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
     }
 }
 
-/// One author's books: the downloaded ones, ready to play, then the rest.
+/// One author's books: any series, then the downloaded ones, ready to play, then the rest.
 struct AuthorView: View {
     let store: Store
     let author: String
@@ -223,7 +245,15 @@ struct AuthorView: View {
     var body: some View {
         let books = store.library.books.filter { $0.author == author }
         let downloaded = books.filter { $0.downloadState == .downloaded }, rest = books.filter { $0.downloadState != .downloaded }
+        let series = Series.group(books)
         List {
+            if !series.isEmpty {
+                Section("Series") {
+                    ForEach(series) { s in
+                        NavigationLink { SeriesView(store: store, id: s.id, openPlayer: openPlayer) } label: { GroupRow(title: s.name, books: s.books) }
+                    }
+                }
+            }
             if !downloaded.isEmpty {
                 Section("Downloaded") { ForEach(downloaded) { BookItem(store: store, book: $0, openPlayer: openPlayer) } }
             }
@@ -235,15 +265,31 @@ struct AuthorView: View {
     }
 }
 
-/// A book's row with what it does: tap to play, or to download after asking; swipe to delete or cancel.
+/// A series, first book to last.
+struct SeriesView: View {
+    let store: Store
+    let id: String
+    let openPlayer: () -> Void
+
+    var body: some View {
+        let series = Series.group(store.library.books).first { $0.id == id }
+        List(series?.books ?? []) { BookItem(store: store, book: $0, inSeries: true, openPlayer: openPlayer) }
+            .navigationTitle(series?.name ?? "Series")
+    }
+}
+
+/// A book's row with what it does: tap to play, or to download after asking; swipe to delete or cancel; hold to mark
+/// it finished or start it over.
 struct BookItem: View {
     let store: Store
     let book: Book
+    var inSeries = false
     let openPlayer: () -> Void
     @State private var asking = false           // "Download (312 MB)?"
+    @State private var confirmStartOver = false
 
     var body: some View {
-        BookRow(book: book, cover: store.cover(book), progress: store.progress[book.id]) { store.download(book.id) }
+        BookRow(book: book, cover: store.cover(book), progress: store.progress[book.id], inSeries: inSeries) { store.download(book.id) }
             .contentShape(.rect)
             .onTapGesture {
                 if book.downloadState == .downloaded { store.player.open(book.id); openPlayer() }
@@ -262,6 +308,21 @@ struct BookItem: View {
                                 titleVisibility: .visible) {
                 Button("Download") { store.download(book.id) }
             }
+            .contextMenu {
+                if book.finishedAt == nil {
+                    Button("Mark as finished", systemImage: "checkmark.circle") { store.player.setFinished(book.id, true) }
+                    if book.positionSeconds > 0 {
+                        Button("Start over", systemImage: "backward.end") { confirmStartOver = true }
+                    }
+                } else {      // a finished book starts over when played
+                    Button("Mark as not finished", systemImage: "arrow.uturn.backward") { store.player.setFinished(book.id, false) }
+                }
+            }
+            .confirmationDialog("Start over from the beginning?", isPresented: $confirmStartOver, titleVisibility: .visible) {
+                Button("Start over", role: .destructive) { store.player.startOver(book.id) }
+            } message: {
+                Text("You'll lose your place, \(clock(book.positionSeconds)) in.")
+            }
     }
 }
 
@@ -270,20 +331,22 @@ struct BookRow: View {
     let book: Book
     let cover: URL?
     let progress: Double?
+    var inSeries = false            // shows "Book 2" in place of the author
     let download: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let number = inSeries ? book.seriesNumber.map { "Book \($0.formatted())" } : nil
         let listened = book.finishedAt == nil && book.positionSeconds > 0 && book.durationSeconds > 0
         let big = typeSize.isAccessibilitySize       // the biggest text sizes: stack, so titles get the full width
         let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
             Cover(url: cover).overlay(alignment: .bottom) {
-                if listened { Bar(progress: book.positionSeconds / book.durationSeconds, color: .white).padding(6) }
+                if listened { Bar(progress: book.positionSeconds / book.durationSeconds, color: AnyShapeStyle(.white)).padding(6) }
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(book.title).font(.headline).lineLimit(big ? nil : 2)
-                Text([book.author.isEmpty ? nil : book.author, detail].compactMap { $0 }.joined(separator: " · "))
+                Text([number ?? (book.author.isEmpty ? nil : book.author), detail].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(big ? nil : 2)
                 if book.downloadState == .failed, let e = book.downloadError {
                     Text(e).font(.caption).foregroundStyle(.red)
@@ -320,7 +383,7 @@ struct BookRow: View {
         case .downloading:
             let p = progress ?? 0
             ZStack {
-                Ring(progress: p, color: .indigo, width: 4)
+                Ring(progress: p)
                 Text("\(Int(p * 100))%").font(.caption2.bold()).monospacedDigit()
             }
             .frame(width: 42, height: 42)
@@ -341,6 +404,8 @@ struct SettingsView: View {
     @AppStorage("skipBack") private var back = 15
     @AppStorage("skipForward") private var forward = 30
     @AppStorage("speed") private var speed = 1.0
+    @AppStorage("appearance") private var appearance = Appearance.system
+    @AppStorage("accent") private var accent = Accent.indigo
 
     var body: some View {
         let l = store.library
@@ -356,16 +421,41 @@ struct SettingsView: View {
                         Text("Downloaded books stay on this iPhone.")
                     }
             }
-            Section("Playback") {
-                Picker(selection: $back) {
-                    ForEach([10, 15, 30], id: \.self) { Text("\($0) s") }
-                } label: { Label("Skip back", systemImage: "gobackward") }
-                Picker(selection: $forward) {
-                    ForEach([15, 30, 45, 60], id: \.self) { Text("\($0) s") }
-                } label: { Label("Skip forward", systemImage: "goforward") }
-                Picker(selection: $speed) {
-                    ForEach(Player.speeds, id: \.self) { Text("\($0.formatted())×") }
-                } label: { Label("Playback speed", systemImage: "gauge.with.dots.needle.67percent") }
+            Section("Appearance") {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue.capitalized) }
+                }
+                .pickerStyle(.segmented)
+                HStack(spacing: 0) {
+                    ForEach(Accent.allCases, id: \.self) { a in
+                        Button { accent = a } label: {
+                            Circle().fill(a.color).frame(width: 30, height: 30)
+                                .overlay { if a == accent { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) } }
+                                .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(a.rawValue.capitalized).accessibilityAddTraits(a == accent ? .isSelected : [])
+                    }
+                }
+                .accessibilityElement(children: .contain).accessibilityLabel("Highlight color")
+            }
+            Section {
+                Group {
+                    Picker(selection: $back) {
+                        ForEach([10, 15, 30], id: \.self) { Text("\($0) s") }
+                    } label: { Label("Skip back", systemImage: "gobackward").tint(accent.color) }
+                    Picker(selection: $forward) {
+                        ForEach([15, 30, 45, 60], id: \.self) { Text("\($0) s") }
+                    } label: { Label("Skip forward", systemImage: "goforward").tint(accent.color) }
+                    Picker(selection: $speed) {
+                        ForEach(Player.speeds, id: \.self) { Text("\($0.formatted())×") }
+                    } label: { Label("Playback speed", systemImage: "gauge.with.dots.needle.67percent").tint(accent.color) }
+                }
+                .tint(.secondary)       // grey values: coloured ones keep the old highlight colour when it changes
+            } header: {
+                Text("Playback")
+            } footer: {
+                Text("A book keeps the speed you choose for it in the player. This speed is for the others.")
             }
             Section {
                 Toggle(isOn: $wifiOnly) { Label("Download on Wi-Fi only", systemImage: "wifi") }

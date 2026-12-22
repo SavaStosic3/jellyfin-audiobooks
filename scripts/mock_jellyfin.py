@@ -4,8 +4,8 @@
 
 Sign in with server 127.0.0.1:8096, username tester, password test-password-1. The simulator shares the Mac's network.
 Downloads are real speech made with macOS `say`, sent slowly (about 15 s each) so progress and the queue show, and
-they resume from a Range header. The Long Walk Home has four chapters (needs ffmpeg). Untold Stories refuses to download,
-as Jellyfin does without download permission.
+they resume from a Range header. The Long Walk Home has four chapters (needs ffmpeg). Untold Stories and
+Winter Harbour refuse to download, as Jellyfin does without download permission.
 """
 import email.utils, json, os, re, shutil, struct, subprocess, sys, tempfile, time, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,11 +13,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 USER, PASSWORD, TOKEN, USER_ID = "tester", "test-password-1", "mock-token", "u1"  # test values only
 BOOKS = [  # one with AlbumArtist, one with only Artists, one with neither and no Path
     {"Id": "b1", "Name": "The Long Walk Home", "AlbumArtist": "Ada Lane", "Genres": ["Adventure", "Fiction"], "RunTimeTicks": 12 * 3600 * 10**7 + 5 * 60 * 10**7,
-     "MediaSources": [{"Size": 312_000_000, "Path": "/books/Ada Lane/The Long Walk Home.m4b", "Container": "m4b"}]},
+     "MediaSources": [{"Size": 312_000_000, "Path": "/books/Ada Lane/The Hill Road/01 - The Long Walk Home/The Long Walk Home.m4b", "Container": "m4b"}]},
     {"Id": "b2", "Name": "Rivers of Glass", "Artists": ["Ben Ortiz"], "Genres": ["Fiction"], "RunTimeTicks": 45 * 60 * 10**7,
      "MediaSources": [{"Size": 41_000_000, "Path": "/books/Rivers of Glass.mp3", "Container": "mp3"}]},
     {"Id": "b3", "Name": "Untold Stories", "AlbumArtist": "", "RunTimeTicks": 3 * 3600 * 10**7,
      "MediaSources": [{"Size": 98_000_000, "Container": "mov,mp4,m4a"}]},
+    {"Id": "b4", "Name": "Winter Harbour", "AlbumArtist": "Ada Lane", "RunTimeTicks": 8 * 3600 * 10**7,
+     "MediaSources": [{"Size": 236_000_000, "Path": "/books/Ada Lane/The Hill Road/02 - Winter Harbour/Winter Harbour.m4b", "Container": "m4b"}]},
     {"Id": "../library", "Name": "Not a book"},  # the app must drop it: ids become file names
 ]
 COLOURS = {"b1": (230, 120, 40), "b2": (40, 140, 200)}  # b3 has no cover

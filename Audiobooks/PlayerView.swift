@@ -7,7 +7,6 @@ struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("skipBack") private var back = 15
     @AppStorage("skipForward") private var forward = 30
-    @AppStorage("speed") private var speed = 1.0
     @State private var scrub: Double?          // where the scrubber is while it's dragged
     @State private var showChapters = false
 
@@ -59,13 +58,13 @@ struct PlayerView: View {
                 }
                 HStack {
                     Menu {
-                        Picker("Speed", selection: $speed) {
+                        Picker("Speed", selection: Binding(get: { player.speed }, set: { player.setSpeed($0) })) {
                             ForEach(Player.speeds, id: \.self) { Text("\($0.formatted())×") }
                         }
                     } label: {
-                        Text("\(speed.formatted())×").font(.body.weight(.semibold)).monospacedDigit().frame(minWidth: 60, minHeight: 44)
+                        Text("\(player.speed.formatted())×").font(.body.weight(.semibold)).monospacedDigit().frame(minWidth: 60, minHeight: 44)
                     }
-                    .accessibilityLabel("Playback speed").accessibilityValue("\(speed.formatted()) times")
+                    .accessibilityLabel("Playback speed").accessibilityValue("\(player.speed.formatted()) times")
                     Spacer()
                     sleepMenu
                     Spacer()

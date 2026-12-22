@@ -18,11 +18,12 @@ talks to your server and nothing else: no other account, no ads, no tracking.
 ## Features
 
 - **Offline first.** Books download in the background, one at a time, on Wi-Fi only unless you change that.
-- **Keeps your place.** Every book opens where you left it, and goes back a few seconds after a long pause.
-- **Easy to find things.** Search, browse by author, filter by genre or author, and see what's downloaded or finished.
-- **Made for listening.** Chapters, playback speed, your choice of skip lengths, and lock screen controls.
+- **Keeps your place.** Every book opens where you left it, and the latest ones wait under Continue listening.
+- **Easy to find things.** Search, browse by author, filter by genre, author or series, and see what's downloaded or finished.
+- **Series in order.** Book 1, 2, 3, read from your folders.
+- **Made for listening.** Chapters, a speed for each book, your choice of skip lengths, and lock screen controls.
 - **Sleep timer.** Set minutes, or stop at the end of the chapter. The sound fades out.
-- **At home on iPhone.** Dark mode, large text and VoiceOver labels.
+- **Looks the way you like.** Light, dark or like your iPhone, in one of seven highlight colors. Large text and VoiceOver work too.
 
 ## Get started
 
@@ -48,6 +49,10 @@ You need a Mac with Xcode 26 or later, an iPhone on iOS 17 or later, and a Jelly
 
 - It plays downloaded books only. There is no streaming.
 - It expects one file per book. A book stored as a folder of files shows however Jellyfin lists it.
+- Hold a book in the library to mark it finished or start it over.
+- Series come from folders laid out as `Author/Series/Book`, since Jellyfin doesn't send them for audiobooks. A number at
+  the start of the book's name, as in `02 - Title`, sets the order. Without such folders, books by the same author that
+  share an album tag count as a series.
 - Chapters come from the marks inside the file, as most `.m4b` books have.
 - Your place stays on the iPhone. It isn't sent back to Jellyfin.
 - It keeps one server and one user at a time.
@@ -76,7 +81,7 @@ swiftc -o "$TMPDIR/audiobooks-icon" Audiobooks/Style.swift scripts/icon/main.swi
 
 | File | What's in it |
 |---|---|
-| `Jellyfin.swift` | The server's API, and the `Book`, `Author` and `Chapter` types |
+| `Jellyfin.swift` | The server's API, and the `Book`, `Author`, `Series` and `Chapter` types |
 | `Store.swift` | The app's state: `library.json`, and the access token in Keychain |
 | `Downloads.swift` | Background downloads and the files on disk |
 | `Player.swift` | Playback, lock screen controls and the sleep timer |

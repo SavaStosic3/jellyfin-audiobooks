@@ -17,11 +17,23 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var downloadError: String?       // why the last download failed
     var finishedAt: Date?            // listened to the end; cleared when played again
     var genres: [String]?            // optional, as any new field must be: a library.json from before still loads
+    var series: String?              // only when the library has two or more of its books
+    var seriesNumber: Double?        // 2, or 2.5 for a story between books
+    var speed: Double?               // chosen for this book; without one, the speed in Settings
+
+    /// Tells apart two authors' series with the same name.
+    var seriesId: String? { series.map { "\(author)\n\($0)" } }
 
     /// How far to go back when play starts again after a pause: nothing after a short one, more the longer it was,
     /// so you catch the thread.
     static func rewind(afterPause seconds: TimeInterval) -> Double {
         seconds >= 3600 ? 30 : seconds >= 900 ? 10 : seconds >= 60 ? 5 : 0
+    }
+
+    /// The books you're in the middle of, latest first: what Continue listening shows.
+    static func recent(_ books: [Book]) -> [Book] {
+        let started = books.filter { $0.downloadState == .downloaded && $0.positionSeconds > 0 && $0.finishedAt == nil && $0.lastPlayedAt != nil }
+        return Array(started.sorted { $0.lastPlayedAt! > $1.lastPlayedAt! }.prefix(3))
     }
 
     /// The server's new list, keeping what this iPhone knows about each book.
@@ -32,6 +44,7 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
         return server.map { s in
             guard var b = old[s.id] else { return s }
             (b.title, b.author, b.sizeBytes, b.genres) = (s.title, s.author, s.sizeBytes, s.genres)
+            (b.series, b.seriesNumber) = (s.series, s.seriesNumber)
             if b.downloadState != .downloaded { (b.fileExtension, b.durationSeconds) = (s.fileExtension, s.durationSeconds) }
             // a downloaded file keeps its own type and length
             return b
@@ -51,6 +64,68 @@ nonisolated struct Author: Identifiable, Sendable {
     static func group(_ books: [Book]) -> [Author] {
         Dictionary(grouping: books, by: \.author).map { Author(name: $0, books: $1) }
             .sorted { $0.name.isEmpty != $1.name.isEmpty ? $1.name.isEmpty : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
+/// A series and its books, first to last.
+nonisolated struct Series: Identifiable, Sendable {
+    let id: String
+    let name: String
+    let books: [Book]
+
+    /// By name. Books in no series are left out.
+    static func group(_ books: [Book]) -> [Series] {
+        Dictionary(grouping: books.filter { $0.series != nil }, by: { $0.seriesId! })
+            .map { Series(id: $0, name: $1[0].series!, books: inOrder($1)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// By number, then books without one by title.
+    static func inOrder(_ books: [Book]) -> [Book] {
+        books.sorted {
+            let a = $0.seriesNumber ?? .infinity, b = $1.seriesNumber ?? .infinity
+            return a != b ? a < b : $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
+    }
+
+    typealias Found = (book: Book, path: String, album: String, track: Int?)
+
+    /// Fills in each book's series. Jellyfin doesn't send one for audiobooks, so it's the folder inside the author's
+    /// (Author/Series/Book), or else the album tag. Either counts only when two or more of the author's books share it:
+    /// a folder or album with one book is that book's own.
+    static func assign(_ found: [Found]) -> [Book] {
+        let folders = found.map { folder($0.path, author: $0.book.author) }
+        var inFolder: [[String]: Int] = [:], tracks: [[String]: [Int?]] = [:]
+        for (f, folder) in zip(found, folders) {
+            if let folder { inFolder[[f.book.author, folder.name], default: 0] += 1 }
+            tracks[[f.book.author, f.album], default: []].append(f.track)
+        }
+        return zip(found, folders).map { f, folder in
+            var b = f.book
+            let album = tracks[[b.author, f.album]] ?? []
+            if let folder, inFolder[[b.author, folder.name]]! > 1 {
+                (b.series, b.seriesNumber) = (folder.name, number(folder.place))
+            } else if !f.album.isEmpty, album.count > 1 {
+                b.series = f.album
+                if Set(album).count == album.count { b.seriesNumber = f.track.map(Double.init) }     // often 1 on every book
+            }
+            return b
+        }
+    }
+
+    /// The folder just inside the author's, and what comes next in the path: the book's own folder or its file.
+    private static func folder(_ path: String, author: String) -> (name: String, place: String)? {
+        func words(_ s: String) -> Set<String> { Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)) }
+        let parts = path.split { $0 == "/" || $0 == "\\" }.map(String.init)
+        let author = words(author)
+        guard let i = parts.dropLast().firstIndex(where: { !words($0).isEmpty && words($0).isSubset(of: author) }),    // "Lane, Ada" too
+              i + 2 < parts.count else { return nil }
+        return (parts[i + 1], parts[i + 2])
+    }
+
+    /// "02 - Title" → 2, "Book 2.5" → 2.5. A year or no number → nil.
+    static func number(_ name: String) -> Double? {
+        name.firstMatch(of: #/^(?:book|volume|vol\.?|part|#)?\s*(\d{1,3}(?:\.\d+)?)(?!\d)/#.ignoresCase()).flatMap { Double($0.1) }
     }
 }
 
@@ -152,21 +227,23 @@ nonisolated struct Jellyfin: Sendable {
         struct Item: Decodable {
             let Id: String; let Name: String?; let AlbumArtist: String?; let Artists: [String]?
             let RunTimeTicks: Int64?; let Container: String?; let MediaSources: [Source]?; let Genres: [String]?
+            let Album: String?; let IndexNumber: Int?
         }
         struct Source: Decodable { let Size: Int64?; let Path: String?; let Container: String? }
         let data = try await send("GET", "Users/\(userId)/Items", ["IncludeItemTypes": "AudioBook", "Recursive": "true",
                                                                     "SortBy": "SortName", "Fields": "MediaSources,Genres"])
-        return try JSONDecoder().decode(Page.self, from: data).Items.compactMap { i in
+        return Series.assign(try JSONDecoder().decode(Page.self, from: data).Items.compactMap { i in
             // The id and extension become a file name: letters, digits and dashes only.
             guard !i.Id.isEmpty, i.Id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) else { return nil }
             let s = i.MediaSources?.first
             let fromPath = s?.Path.map { URL(filePath: $0).pathExtension } ?? ""
             // Container can be a list such as "mov,mp4,m4a"; the file's own extension is better when the server gives it.
             let ext = fromPath.isEmpty ? (s?.Container ?? i.Container ?? "m4b").split(separator: ",").first.map(String.init) ?? "m4b" : fromPath
-            return Book(id: i.Id, title: i.Name ?? "Untitled",
+            let book = Book(id: i.Id, title: i.Name ?? "Untitled",
                         author: [i.AlbumArtist, i.Artists?.first].compactMap { $0 }.first { !$0.isEmpty } ?? "",
                         durationSeconds: Double(i.RunTimeTicks ?? 0) / 10_000_000, sizeBytes: s?.Size ?? 0, fileExtension: ext.lowercased().filter { $0.isLetter || $0.isNumber }, genres: i.Genres)
-        }
+            return (book, s?.Path ?? "", i.Album ?? "", i.IndexNumber)
+        })
     }
 
     func cover(_ id: String, width: Int) -> URL {

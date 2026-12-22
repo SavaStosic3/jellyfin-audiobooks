@@ -41,7 +41,29 @@ nonisolated struct Headphones: Shape {
     }
 }
 
-/// A book's cover, or headphones on indigo while it loads or when the server has none.
+/// Light, dark, or whatever the iPhone is set to.
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+    var scheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
+}
+
+/// The highlight colours to choose from.
+enum Accent: String, CaseIterable {
+    case indigo, blue, teal, green, orange, red, pink
+    var color: Color {
+        switch self {
+        case .indigo: .indigo
+        case .blue: .blue
+        case .teal: .teal
+        case .green: .green
+        case .orange: .orange
+        case .red: .red
+        case .pink: .pink
+        }
+    }
+}
+
+/// A book's cover, or headphones on the highlight colour while it loads or when the server has none.
 /// With no size it's a square as big as the space allows.
 struct Cover: View {
     let url: URL?
@@ -56,7 +78,7 @@ struct Cover: View {
                     image.resizable().scaledToFill()
                 } placeholder: {
                     Image(systemName: "headphones").font(.system(size: (size ?? 220) * 0.38, weight: .semibold)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.indigo.gradient)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(.tint)
                 }
             }
             .clipShape(.rect(cornerRadius: size.map { $0 * 0.16 } ?? 24))
@@ -67,7 +89,7 @@ struct Cover: View {
 /// A thin line filled to `progress`, on a faint track.
 struct Bar: View {
     let progress: Double
-    var color = Color.indigo        // the app's tint
+    var color = AnyShapeStyle(.tint)
 
     var body: some View {
         GeometryReader { g in
@@ -84,14 +106,13 @@ struct Bar: View {
 /// A ring filled to `progress`. The number beside or inside it carries the meaning.
 struct Ring: View {
     let progress: Double
-    let color: Color
-    var width: CGFloat = 10
+    var width: CGFloat = 4
 
     var body: some View {
         ZStack {
-            Circle().stroke(color.opacity(0.18), lineWidth: width)
+            Circle().stroke(.tint.opacity(0.18), lineWidth: width)
             Circle().trim(from: 0, to: min(max(progress, 0), 1))
-                .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .stroke(.tint, style: StrokeStyle(lineWidth: width, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
         .animation(.snappy, value: progress)

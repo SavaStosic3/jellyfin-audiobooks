@@ -4,8 +4,8 @@ import UIKit
 
 /// Plays downloaded books, with the screen locked too. The lock screen and Control Center show the book and
 /// control it. The position is saved every 10 s of listening and on pause, so a book opens where you left it, and
-/// the last book is loaded again when the app starts. Skip intervals and speed come from Settings (UserDefaults)
-/// and apply as soon as they change. Chapters come from the file's own chapter marks.
+/// the last book is loaded again when the app starts. Skip intervals, and the speed of books without their own, come
+/// from Settings (UserDefaults) and apply as soon as they change. Chapters come from the file's own chapter marks.
 @Observable
 final class Player {
     static let speeds = [0.75, 1, 1.25, 1.5, 2]
@@ -38,7 +38,14 @@ final class Player {
         if sleepAtChapterEnd, let i = chapterIndex { return (chapterEnd(i) - position) / speed }
         return sleepLeft
     }
-    private var speed: Double { UserDefaults.standard.double(forKey: "speed") }
+    /// The book's own speed, or the one in Settings.
+    var speed: Double { book?.speed ?? UserDefaults.standard.double(forKey: "speed") }
+
+    func setSpeed(_ speed: Double) {
+        guard let id = bookId else { return }
+        store.update(id) { $0.speed = speed }
+        settingsChanged()
+    }
 
     init(store: Store) {
         self.store = store
@@ -82,6 +89,7 @@ final class Player {
             bookId = id
             (position, saved, duration, chapters) = (b.positionSeconds, b.positionSeconds, b.durationSeconds, [])
             jump(b.positionSeconds)
+            settingsChanged()                       // this book may have its own speed
             Task { await read(url, id) }
         }
         if start { play() }
@@ -122,14 +130,14 @@ final class Player {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
-    /// Plays, first going back a little if the last listen was a while ago (smart rewind).
+    /// Plays: a finished book from the start, any other going back a little if the last listen was a while ago
+    /// (smart rewind).
     func play() {
         guard let b = book, !playing else { return }
-        if let last = b.lastPlayedAt {
+        if b.finishedAt != nil { seek(0) } else if let last = b.lastPlayedAt {
             let back = Book.rewind(afterPause: Date.now.timeIntervalSince(last))
             if back > 0 { seek(position - back) }
         }
-        if b.finishedAt != nil { store.update(b.id) { $0.finishedAt = nil } }      // listening again
         try? AVAudioSession.sharedInstance().setActive(true)
         lastTick = .now
         wantsPlay = true
@@ -153,11 +161,23 @@ final class Player {
         player.pause()
     }
 
+    /// Marks a book finished by hand, or not. Its place is kept, so a mistake costs nothing.
+    func setFinished(_ id: String, _ done: Bool) {
+        if done && id == bookId { pause() }
+        store.update(id) { $0.finishedAt = done ? .now : nil }
+    }
+
+    func startOver(_ id: String) {
+        if id == bookId { seek(0) }
+        store.update(id) { $0.positionSeconds = 0; $0.finishedAt = nil }
+    }
+
     func toggle() { playing ? pause() : play() }
     func skip(_ seconds: Double) { seek(position + seconds) }
 
     func seek(_ seconds: Double) {
         position = max(duration > 0 ? min(seconds, duration) : seconds, 0)      // the length may not be known yet
+        if let b = book, b.finishedAt != nil { store.update(b.id) { $0.finishedAt = nil } }      // listening again
         jump(position)
         save()
         nowPlaying()
