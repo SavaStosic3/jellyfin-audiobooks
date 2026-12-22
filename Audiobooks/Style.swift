@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The app's mark, as on its icon: a ring, in indigo, around headphones.
+/// The app's mark: a ring, in indigo, around headphones. scripts/icon draws the app icon from it, with square corners.
 struct AppMark: View {
     var size: CGFloat = 84
+    var corner: CGFloat = 0.225
 
     var body: some View {
         ZStack {
@@ -11,10 +12,32 @@ struct AppMark: View {
             Circle().stroke(.white.opacity(0.3), lineWidth: size * 0.065).padding(size * 0.16)
             Circle().trim(from: 0, to: 0.72).stroke(.white, style: StrokeStyle(lineWidth: size * 0.065, lineCap: .round))
                 .rotationEffect(.degrees(-90)).padding(size * 0.16)
-            Image(systemName: "headphones").font(.system(size: size * 0.28, weight: .semibold)).foregroundStyle(.white)
+            Headphones().fill(.white).frame(width: size * 0.36, height: size * 0.36)
         }
-        .frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.225))
+        .frame(width: size, height: size).clipShape(.rect(cornerRadius: size * corner))
         .accessibilityHidden(true)
+    }
+}
+
+/// Our own headphones: a flat-sided band, and an ear cup with a separate cushion on each side. Drawn here because
+/// Apple doesn't allow its SF Symbols in app icons or logos.
+nonisolated struct Headphones: Shape {
+    func path(in r: CGRect) -> Path {
+        let w = r.width, h = r.height
+        var band = Path()
+        band.move(to: CGPoint(x: 0.13 * w, y: 0.56 * h))
+        band.addLine(to: CGPoint(x: 0.13 * w, y: 0.45 * h))
+        band.addArc(center: CGPoint(x: 0.5 * w, y: 0.45 * h), radius: 0.37 * w, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+        band.addLine(to: CGPoint(x: 0.87 * w, y: 0.56 * h))
+        var p = band.strokedPath(StrokeStyle(lineWidth: 0.1 * w))
+        func block(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) {
+            p = p.union(Path(roundedRect: CGRect(x: x * w, y: y * h, width: width * w, height: height * h), cornerRadius: 0.06 * w))
+        }
+        block(0.02, 0.54, 0.18, 0.38)       // cups
+        block(0.80, 0.54, 0.18, 0.38)
+        block(0.24, 0.58, 0.11, 0.30)       // cushions
+        block(0.65, 0.58, 0.11, 0.30)
+        return p.offsetBy(dx: r.minX, dy: r.minY)
     }
 }
 

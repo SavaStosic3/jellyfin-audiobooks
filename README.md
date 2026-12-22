@@ -63,4 +63,12 @@ This is an unofficial app and isn't affiliated with the Jellyfin project.
   swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
   ```
 
-- `swift scripts/icon.swift` draws the app icon.
+- To draw the app icon again after changing `AppMark` in `Style.swift`:
+
+  ```bash
+  swiftc -o "$TMPDIR/audiobooks-icon" Audiobooks/Style.swift scripts/icon/main.swift && "$TMPDIR/audiobooks-icon"
+  ```
+
+## License
+
+[MIT](LICENSE)
