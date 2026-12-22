@@ -12,8 +12,12 @@
 
 </div>
 
-Sign in to your own [Jellyfin](https://jellyfin.org) server, download books at home, and listen anywhere. The app
-talks to your server and nothing else: no other account, no ads, no tracking.
+Earstead is an open source iPhone audiobook player for [Jellyfin](https://jellyfin.org). Sign in to your own server,
+download books at home, and listen anywhere. The app talks to your server and nothing else: no other account, no ads,
+no tracking.
+
+**For the lazy:** [get it on the App Store](https://apps.apple.com/app/id6850503508). It costs about a dollar, which is
+cheaper than an afternoon with Xcode signing. **For everyone else:** it's free, and the build steps are [below](#get-started).
 
 ## Features
 
@@ -45,16 +49,45 @@ You need a Mac with Xcode 26 or later, an iPhone on iOS 17 or later, and a Jelly
 > [!NOTE]
 > Away from home, use an `https://` address. iOS only allows plain `http://` on your local network.
 
+## Questions
+
+### Can you play Jellyfin audiobooks on an iPhone?
+
+Yes. Earstead signs in to your Jellyfin server, lists the audiobooks in your Books libraries, and downloads the ones you
+pick. They keep playing when the iPhone is locked.
+
+### Does it work offline?
+
+Yes. Every book you've downloaded plays without a connection. Earstead doesn't stream, so a book has to be downloaded first.
+
+### Which audiobook files does it play?
+
+One file per book, such as M4B, M4A or MP3. Chapters come from the marks inside the file, as most M4B books have.
+
+### How should audiobooks be organized in Jellyfin?
+
+Put them in a library of the type Books, with a folder for each book. Add a series folder to get books in order:
+
+```
+Audiobooks/
+  Author/
+    Book/Book.m4b
+    Series/
+      01 - First Book/First Book.m4b
+      02 - Second Book/Second Book.m4b
+```
+
+### Does it sync your place with Jellyfin?
+
+No. Your place stays on the iPhone.
+
 ## Good to know
 
-- It plays downloaded books only. There is no streaming.
-- It expects one file per book. A book stored as a folder of files shows however Jellyfin lists it.
+- A book stored as a folder of files shows however Jellyfin lists it. One file per book works best.
 - Hold a book in the library to mark it finished or start it over.
 - Series come from folders laid out as `Author/Series/Book`, since Jellyfin doesn't send them for audiobooks. A number at
   the start of the book's name, as in `02 - Title`, sets the order. Without such folders, books by the same author that
   share an album tag count as a series.
-- Chapters come from the marks inside the file, as most `.m4b` books have.
-- Your place stays on the iPhone. It isn't sent back to Jellyfin.
 - It keeps one server and one user at a time.
 - The project was called Audiobooks before version 1.1, and the code still uses that name.
 
