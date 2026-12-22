@@ -16,8 +16,9 @@ Earstead is an open source iPhone audiobook player for [Jellyfin](https://jellyf
 download books at home, and listen anywhere. The app talks to your server and nothing else: no other account, no ads,
 no tracking.
 
-**For the lazy:** [get it on the App Store](https://apps.apple.com/app/id6850503508). It costs about a dollar, which is
-cheaper than an afternoon with Xcode signing. **For everyone else:** it's free, and the build steps are [below](#get-started).
+**For the lazy:** [get it on the App Store](https://apps.apple.com/app/id6850503508). Free for 7 days, then $0.99 once,
+which is cheaper than an afternoon with Xcode signing. **For everyone else:** it's free, and the build steps are
+[below](#get-started).
 
 ## Features
 
