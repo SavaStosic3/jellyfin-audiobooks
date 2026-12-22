@@ -8,7 +8,7 @@
 
 ![iOS 17+](https://img.shields.io/badge/iOS-17%2B-5B4BDB) ![SwiftUI](https://img.shields.io/badge/SwiftUI-no%20dependencies-5B4BDB) [![MIT license](https://img.shields.io/badge/license-MIT-5B4BDB)](LICENSE)
 
-<img src="docs/library.png" width="160" alt="The library, with the books in progress on top"> <img src="docs/widgets.jpg" width="160" alt="The large widget on the Home Screen, with four books to pick up and a play button for each"> <img src="docs/player.png" width="160" alt="The player, with cover, chapter, scrubber and skip buttons"> <img src="docs/authors.png" width="160" alt="The Authors tab"> <img src="docs/chapters.png" width="160" alt="The chapter list, in dark mode">
+<img src="docs/library.png" width="130" alt="The library, with the books in progress on top"> <img src="docs/widgets.png" width="130" alt="The large and small widgets on the Home Screen, with books to pick up and a play button for each"> <img src="docs/lock-screen.png" width="130" alt="The Lock Screen widgets, with the time left in the book and a play button"> <img src="docs/player.png" width="130" alt="The player, with cover, chapter, scrubber and skip buttons"> <img src="docs/authors.png" width="130" alt="The Authors tab"> <img src="docs/chapters.png" width="130" alt="The chapter list, in dark mode">
 
 </div>
 
