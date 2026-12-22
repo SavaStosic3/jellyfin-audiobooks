@@ -1,5 +1,5 @@
 // Checks Audiobooks/Jellyfin.swift against the stand-in server in scripts/mock_jellyfin.py. From Audiobooks/:
-//   swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
+//   swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift Audiobooks/Glance.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
 import Foundation
 
 let mock = Process()
@@ -72,6 +72,22 @@ let started = (0..<7).map { i in
     return b
 }
 assert(Book.recent(started).map(\.id) == ["3", "2", "1"])
+
+// What the widgets offer: the loaded book, then started ones, then the rest; nothing finished or not downloaded.
+assert(Book.toPickUp(started, loaded: "1").map(\.id) == ["1", "3", "2", "0"])
+assert(Book.toPickUp(started, loaded: nil).map(\.id) == ["3", "2", "1", "0"] && Book.toPickUp([started[5], started[0]], loaded: "4").map(\.id) == ["0", "5"])
+
+// Between messages from the app, a widget moves a playing book along, at its speed and no further than its end.
+let then = Date(timeIntervalSince1970: 0)
+var glance = Glance(books: [.init(id: "a", title: "", author: "", position: 100, duration: 1000)], playing: true, speed: 2, date: then)
+assert(glance.at(then + 60).books[0].position == 220 && glance.at(then + 9999).books[0].position == 1000)
+var next = glance.at(then + 60)
+next.books[0].position -= 10
+assert(glance.shows(next))                   // near enough
+next.books[0].position -= 10
+assert(!glance.shows(next))                  // skipped back
+glance.playing = false
+assert(glance.at(then + 60).books == glance.books && !glance.shows(next))
 
 // A library.json from before genres were kept still loads.
 let old = #"{"id":"x","title":"T","author":"A","durationSeconds":1,"sizeBytes":1,"fileExtension":"m4b","downloadState":"downloaded","positionSeconds":5}"#

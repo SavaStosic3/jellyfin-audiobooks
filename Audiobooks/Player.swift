@@ -1,6 +1,7 @@
 import AVFoundation
 import MediaPlayer
 import UIKit
+import WidgetKit
 
 /// Plays downloaded books, with the screen locked too. The lock screen and Control Center show the book and
 /// control it. The position is saved every 10 s of listening and on pause, so a book opens where you left it, and
@@ -25,6 +26,12 @@ final class Player {
     @ObservationIgnored private var wantsPlay = false     // play was pressed last, not pause: a phone call may carry on after
     @ObservationIgnored private var seeks = 0             // numbers each jump, to know when the latest has landed
     @ObservationIgnored private var seeking = false
+    @ObservationIgnored private var shown = Glance.saved  // what the widgets have
+
+    /// While the free trial is over and the app not bought, nothing plays, from the lock screen or a widget either.
+    var locked = false {
+        didSet { locked ? close() : openLast() }
+    }
 
     var book: Book? { bookId.flatMap(store.book) }
     var cover: URL? { book.flatMap(store.cover) }
@@ -71,12 +78,14 @@ final class Player {
         on(AVAudioSession.routeChangeNotification) { p, note in       // headphones unplugged
             if note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { p.pause() }
         }
+        on(UIApplication.willTerminateNotification) { p, _ in p.pause() }       // keeps the place, and the widgets right
         remoteCommands()
         settingsChanged()
     }
 
     /// Pick up where you left off: the last book you played is ready in the mini player.
     func openLast() {
+        guard bookId == nil else { return }         // a widget may have started one already
         let played = store.library.books.filter { $0.downloadState == .downloaded && $0.lastPlayedAt != nil }
         if let last = played.max(by: { $0.lastPlayedAt! < $1.lastPlayedAt! }) { open(last.id, play: false) }
     }
@@ -132,6 +141,7 @@ final class Player {
         chapters = []
         sleep(minutes: nil)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        updateWidgets()
     }
 
     /// Plays: a finished book from the start, any other going back a little if the last listen was a while ago
@@ -146,6 +156,7 @@ final class Player {
         lastTick = .now
         wantsPlay = true
         player.play()
+        rateChanged()       // now, not at the notification: a widget redraws as soon as its button is done
     }
 
     /// A sleep timer of `minutes` of listening, or none.
@@ -163,6 +174,7 @@ final class Player {
     func pause() {
         wantsPlay = false
         player.pause()
+        rateChanged()
     }
 
     /// Marks a book finished by hand, or not. Its place is kept, so a mistake costs nothing.
@@ -244,6 +256,43 @@ final class Player {
         let c = MPRemoteCommandCenter.shared()
         c.skipBackwardCommand.preferredIntervals = [NSNumber(value: UserDefaults.standard.integer(forKey: "skipBack"))]
         c.skipForwardCommand.preferredIntervals = [NSNumber(value: UserDefaults.standard.integer(forKey: "skipForward"))]
+        updateWidgets()
+    }
+
+    /// Tells the widgets what's playing and what to pick up, unless they show it already. Cheap, so called on any change.
+    func updateWidgets() {
+        guard let covers = Glance.covers else { return }
+        let books = locked || !store.signedIn ? [] : Book.toPickUp(store.library.books, loaded: bookId)
+        try? FileManager.default.createDirectory(at: covers, withIntermediateDirectories: true)
+        let new = Glance(books: books.map { b in
+            let loaded = b.id == bookId
+            return Glance.Item(id: b.id, title: b.title, author: b.author, position: loaded ? position : b.positionSeconds,
+                               duration: loaded ? duration : b.durationSeconds, hasCover: smallCover(b))
+        }, playing: playing && books.first?.id == bookId, speed: speed, accent: UserDefaults.standard.string(forKey: "accent") ?? "indigo")
+        guard !shown.shows(new) else { return }
+        shown = new
+        new.save()
+        for file in (try? FileManager.default.contentsOfDirectory(at: covers, includingPropertiesForKeys: nil)) ?? []
+        where !books.contains(where: { $0.id == file.deletingPathExtension().lastPathComponent }) {
+            try? FileManager.default.removeItem(at: file)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Makes the widgets' copy of a cover, once: a square of 400 pixels, as widgets get little memory.
+    private func smallCover(_ b: Book) -> Bool {
+        guard let small = Glance.cover(b.id) else { return false }
+        if FileManager.default.fileExists(atPath: small.path(percentEncoded: false)) { return true }
+        guard let url = store.cover(b), url.isFileURL, let image = UIImage(contentsOfFile: url.path(percentEncoded: false)),
+              min(image.size.width, image.size.height) > 0 else { return false }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let scale = 400 / min(image.size.width, image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 400), format: format).jpegData(withCompressionQuality: 0.85) { _ in
+            image.draw(in: CGRect(origin: CGPoint(x: (400 - size.width) / 2, y: (400 - size.height) / 2), size: size))
+        }
+        return (try? data.write(to: small)) != nil
     }
 
     /// The lock screen's and Control Center's buttons. Their handlers may run off the main thread.
@@ -265,6 +314,7 @@ final class Player {
     }
 
     private func nowPlaying() {
+        updateWidgets()
         guard let b = book else { return }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: b.title, MPMediaItemPropertyArtist: b.author,

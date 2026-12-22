@@ -8,7 +8,7 @@
 
 ![iOS 17+](https://img.shields.io/badge/iOS-17%2B-5B4BDB) ![SwiftUI](https://img.shields.io/badge/SwiftUI-no%20dependencies-5B4BDB) [![MIT license](https://img.shields.io/badge/license-MIT-5B4BDB)](LICENSE)
 
-<img src="docs/library.png" width="205" alt="The library, with the books in progress on top"> <img src="docs/player.png" width="205" alt="The player, with cover, chapter, scrubber and skip buttons"> <img src="docs/authors.png" width="205" alt="The Authors tab"> <img src="docs/chapters.png" width="205" alt="The chapter list, in dark mode">
+<img src="docs/library.png" width="160" alt="The library, with the books in progress on top"> <img src="docs/widgets.jpg" width="160" alt="The large widget on the Home Screen, with four books to pick up and a play button for each"> <img src="docs/player.png" width="160" alt="The player, with cover, chapter, scrubber and skip buttons"> <img src="docs/authors.png" width="160" alt="The Authors tab"> <img src="docs/chapters.png" width="160" alt="The chapter list, in dark mode">
 
 </div>
 
@@ -22,6 +22,7 @@ talks to your server and nothing else: no other account, no ads, no tracking.
 - **Easy to find things.** Search, browse by author, filter by genre, author or series, and see what's downloaded or finished.
 - **Series in order.** Book 1, 2, 3, read from your folders.
 - **Made for listening.** Chapters, a speed for each book, your choice of skip lengths, and lock screen controls.
+- **Widgets.** Your book on the Home Screen or Lock Screen, in six sizes: its cover, how much is left, and a play button.
 - **Sleep timer.** Set minutes, or stop at the end of the chapter. The sound fades out.
 - **Looks the way you like.** Light, dark or like your iPhone, in one of seven highlight colors. Large text and VoiceOver work too.
 
@@ -73,7 +74,7 @@ Sign in to `127.0.0.1:8096` with the test account at the top of the script. It n
 To run the checks on the Mac, against the same stand-in:
 
 ```bash
-swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
+swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift Audiobooks/Glance.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
 ```
 
 To draw the app icon again after changing `AppMark` in `Style.swift`:
@@ -89,6 +90,7 @@ swiftc -o "$TMPDIR/audiobooks-icon" Audiobooks/Style.swift scripts/icon/main.swi
 | `Downloads.swift` | Background downloads and the files on disk |
 | `Player.swift` | Playback, lock screen controls and the sleep timer |
 | `Views.swift`, `PlayerView.swift`, `Style.swift` | The screens |
+| `Widgets/Widgets.swift`, `Glance.swift` | The widgets, and what the app tells them |
 | `Unlock.swift`, `Welcome.swift` | The App Store version's welcome page, 7-day trial and one-time unlock. A copy you run from Xcode has nothing to buy |
 
 Bug reports and pull requests are welcome. GitHub runs the checks and a build on each pull request. Report security problems

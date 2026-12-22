@@ -36,6 +36,14 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
         return Array(started.sorted { $0.lastPlayedAt! > $1.lastPlayedAt! }.prefix(3))
     }
 
+    /// What the widgets offer: the loaded book, then others you've started, latest first, then ones you haven't.
+    static func toPickUp(_ books: [Book], loaded: String?) -> [Book] {
+        func rank(_ b: Book) -> (Int, Date) {
+            b.id == loaded ? (2, .distantPast) : b.positionSeconds > 0 ? (1, b.lastPlayedAt ?? .distantPast) : (0, b.queuedAt ?? .distantPast)
+        }
+        return Array(books.filter { $0.downloadState == .downloaded && $0.finishedAt == nil }.sorted { rank($0) > rank($1) }.prefix(4))
+    }
+
     /// The server's new list, keeping what this iPhone knows about each book.
     /// A downloaded book the server no longer has stays, since it still plays.
     static func merge(server: [Book], local: [Book]) -> [Book] {
