@@ -20,8 +20,8 @@ struct SignInView: View {
         Form {
             VStack(spacing: 10) {
                 AppMark()
-                Text("Earstead").font(.largeTitle.bold())
-                Text("Your Jellyfin audiobooks, offline.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text("Earstead").font(Look.shared.title(.largeTitle, 34)).inked()
+                Text("Your Jellyfin audiobooks, offline.").font(.subheadline).quiet().foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity).padding(.top, 40).listRowBackground(Color.clear)
             Section {
@@ -32,27 +32,31 @@ struct SignInView: View {
                 switch found {
                 case .success(let name)?: Label(name, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                 case .failure(let e)?: Text(e.localizedDescription).foregroundStyle(.red)
-                case nil: Text("Your Jellyfin server and its port. http:// is added if you leave it out.")
+                case nil: Text("Your Jellyfin server and its port. http:// is added if you leave it out.").quiet()
                 }
             }
+            .themedRows()
             Section {
                 TextField("Username", text: $user).textContentType(.username)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                 SecureField("Password", text: $password).textContentType(.password)
                     .submitLabel(.go).onSubmit(signIn)
             }
+            .themedRows()
             Group {
                 Button(action: signIn) {
                     Text(busy ? "Signing in…" : "Sign in").font(.headline).frame(maxWidth: .infinity)
+                        .onHighlight(ready)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .disabled(!ready)
                 if let error = error ?? store.error { Text(error).foregroundStyle(.red) }
                 Text("By signing in, you agree to the [Terms of Use](\(Legal.terms)) and [Privacy Policy](\(Legal.privacy)).")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                    .font(.footnote).quiet().foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0)).listRowSeparator(.hidden)
         }
+        .themedPage()
         // Names the server once typing pauses, so you know you've reached the right one before the password.
         .task(id: url) {
             found = nil
@@ -106,7 +110,7 @@ struct LibraryView: View {
                     Picker("Show", selection: $shelf) {
                         ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue) }
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.segmented).id(Look.shared.theme)
                     if filtered {
                         HStack {
                             if let genre { chip(genre) { self.genre = nil } }
@@ -126,14 +130,15 @@ struct LibraryView: View {
                     ForEach(Author.group(books)) { a in
                         NavigationLink { AuthorView(store: store, author: a.name) { showPlayer = true } } label: { GroupRow(title: Author.title(a.name), books: a.books) }
                     }
+                    .themedRows()
                 } else {
                     if !recent.isEmpty {
-                        Section("Continue listening") { ForEach(recent) { b in BookItem(store: store, book: b) { showPlayer = true } } }
+                        Section(header: Text("Continue listening").quiet()) { ForEach(recent) { b in BookItem(store: store, book: b) { showPlayer = true } } }
                     }
                     Section {
                         ForEach(books) { b in BookItem(store: store, book: b, inSeries: series != nil) { showPlayer = true } }
                     } header: {
-                        if !recent.isEmpty { Text("All books") }
+                        if !recent.isEmpty { Text("All books").quiet() }
                     }
                 }
             }
@@ -160,7 +165,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .listSectionSpacing(.compact)
+            .listSectionSpacing(.compact).themedPage()
             .miniPlayer(store.player) { showPlayer = true }
             .searchable(text: $search, prompt: "Title or author")
             .refreshable { await store.refresh() }
@@ -235,11 +240,11 @@ struct GroupRow: View {
     var body: some View {
         let downloaded = books.count { $0.downloadState == .downloaded }
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.headline)
+            Text(title).font(Look.shared.title(.headline, 17))
             Text("\(books.count) \(books.count == 1 ? "book" : "books")" + (downloaded > 0 ? " · \(downloaded) downloaded" : ""))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).quiet().foregroundStyle(.secondary)
         }
-        .padding(.vertical, 4)
+        .inked().padding(.vertical, 4)
     }
 }
 
@@ -255,20 +260,21 @@ struct AuthorView: View {
         let series = Series.group(books)
         List {
             if !series.isEmpty {
-                Section("Series") {
+                Section(header: Text("Series").quiet()) {
                     ForEach(series) { s in
                         NavigationLink { SeriesView(store: store, id: s.id, openPlayer: openPlayer) } label: { GroupRow(title: s.name, books: s.books) }
                     }
+                    .themedRows()
                 }
             }
             if !downloaded.isEmpty {
-                Section("Downloaded") { ForEach(downloaded) { BookItem(store: store, book: $0, openPlayer: openPlayer) } }
+                Section(header: Text("Downloaded").quiet()) { ForEach(downloaded) { BookItem(store: store, book: $0, openPlayer: openPlayer) } }
             }
             if !rest.isEmpty {
-                Section("Not downloaded") { ForEach(rest) { BookItem(store: store, book: $0, openPlayer: openPlayer) } }
+                Section(header: Text("Not downloaded").quiet()) { ForEach(rest) { BookItem(store: store, book: $0, openPlayer: openPlayer) } }
             }
         }
-        .miniPlayer(store.player, open: openPlayer)
+        .themedPage().miniPlayer(store.player, open: openPlayer)
         .navigationTitle(Author.title(author))
     }
 }
@@ -282,7 +288,7 @@ struct SeriesView: View {
     var body: some View {
         let series = Series.group(store.library.books).first { $0.id == id }
         List(series?.books ?? []) { BookItem(store: store, book: $0, inSeries: true, openPlayer: openPlayer) }
-            .miniPlayer(store.player, open: openPlayer)
+            .themedPage().miniPlayer(store.player, open: openPlayer)
             .navigationTitle(series?.name ?? "Series")
     }
 }
@@ -299,7 +305,7 @@ struct BookItem: View {
 
     var body: some View {
         BookRow(book: book, cover: store.cover(book), progress: store.progress[book.id], inSeries: inSeries) { store.download(book.id) }
-            .contentShape(.rect)
+            .contentShape(.rect).themedRows()
             .onTapGesture {
                 if book.downloadState == .downloaded { store.player.open(book.id); openPlayer() }
                 else if [.none, .failed].contains(book.downloadState) { asking = true }
@@ -354,13 +360,14 @@ struct BookRow: View {
                 if listened { Bar(progress: book.positionSeconds / book.durationSeconds, color: AnyShapeStyle(.white)).padding(6) }
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(book.title).font(.headline).lineLimit(big ? nil : 2)
+                Text(book.title).font(Look.shared.title(.headline, 17)).lineLimit(big ? nil : 2)
                 Text([number ?? (book.author.isEmpty ? nil : book.author), detail].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(big ? nil : 2)
+                    .font(.caption).quiet().foregroundStyle(.secondary).lineLimit(big ? nil : 2)
                 if book.downloadState == .failed, let e = book.downloadError {
                     Text(e).font(.caption).foregroundStyle(.red)
                 }
             }
+            .inked()
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             if !big { Spacer(minLength: 0) }
@@ -382,7 +389,7 @@ struct BookRow: View {
             }
             .accessibilityLabel("Download" + (book.sizeBytes > 0 ? ", \(size(book.sizeBytes))" : ""))
         case .queued:
-            Text("Waiting").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text("Waiting").font(.caption.weight(.medium)).quiet().foregroundStyle(.secondary)
         case .downloading:
             let p = progress ?? 0
             ZStack {
@@ -392,7 +399,7 @@ struct BookRow: View {
             .frame(width: 42, height: 42)
             .accessibilityElement().accessibilityLabel("Downloading, \(Int(p * 100)) percent")
         case .downloaded:
-            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.green).accessibilityLabel("Downloaded")
+            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Look.shared.sub?.opacity(0.75) ?? .green).accessibilityLabel("Downloaded")
         case .failed:
             Button("Retry", action: download).font(.subheadline.weight(.semibold))
         }
@@ -417,21 +424,20 @@ struct SettingsView: View {
     @AppStorage("skipForward") private var forward = 30
     @AppStorage("speed") private var speed = 1.0
     @AppStorage("appearance") private var appearance = Appearance.system
-    @AppStorage("accent") private var accent = Accent.indigo
 
     var body: some View {
-        let l = store.library
+        let l = store.library, look = Look.shared
         Form {
             if Unlock.applies {
                 Button { showUnlock = true } label: {
                     LabeledContent { Text(unlock.owned ? "Unlocked" : "\(dayCount(unlock.daysLeft ?? 0)) left") } label: {
-                        Label(unlock.owned ? "Earstead" : "Free trial", systemImage: unlock.owned ? "checkmark.seal" : "clock").tint(accent.color)
+                        Label(unlock.owned ? "Earstead" : "Free trial", systemImage: unlock.owned ? "checkmark.seal" : "clock").tint(look.highlight)
                     }
                 }
-                .tint(.primary)
+                .tint(look.ink ?? .primary).themedRows()
                 .sheet(isPresented: $showUnlock) { UnlockView(unlock: unlock) }
             }
-            Section("Server") {
+            Section(header: Text("Server").quiet()) {
                 LabeledContent { Text(l.serverName) } label: { Label("Server", systemImage: "server.rack") }
                 LabeledContent { Text(l.server).lineLimit(1).truncationMode(.middle) } label: { Label("Address", systemImage: "network") }
                 LabeledContent { Text(l.userName) } label: { Label("Signed in as", systemImage: "person.crop.circle.fill") }
@@ -442,44 +448,51 @@ struct SettingsView: View {
                         Text("Downloaded books stay on this iPhone.")
                     }
             }
-            Section("Appearance") {
+            .themedRows()
+            Section(header: Text("Appearance").quiet()) {
                 Picker("Appearance", selection: $appearance) {
                     ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue.capitalized) }
                 }
-                .pickerStyle(.segmented)
-                HStack(spacing: 0) {
-                    ForEach(Accent.allCases, id: \.self) { a in
-                        Button { accent = a } label: {
-                            Circle().fill(a.color).frame(width: 30, height: 30)
-                                .overlay { if a == accent { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) } }
-                                .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                .pickerStyle(.segmented).id(look.theme)
+                ThemePicker()
+                if look.theme == .standard {
+                    HStack(spacing: 0) {
+                        ForEach(Accent.allCases, id: \.self) { a in
+                            Button { look.accent = a } label: {
+                                Circle().fill(a.color).frame(width: 30, height: 30)
+                                    .overlay { if a == look.accent { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) } }
+                                    .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(a.rawValue.capitalized).accessibilityAddTraits(a == look.accent ? .isSelected : [])
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(a.rawValue.capitalized).accessibilityAddTraits(a == accent ? .isSelected : [])
                     }
+                    .accessibilityElement(children: .contain).accessibilityLabel("Highlight color")
                 }
-                .accessibilityElement(children: .contain).accessibilityLabel("Highlight color")
             }
+            .themedRows()
             Section {
                 Group {
                     Picker(selection: $back) {
                         ForEach([10, 15, 30], id: \.self) { Text("\($0) s") }
-                    } label: { Label("Skip back", systemImage: "gobackward").tint(accent.color) }
+                    } label: { Label("Skip back", systemImage: "gobackward").tint(look.highlight) }
                     Picker(selection: $forward) {
                         ForEach([15, 30, 45, 60], id: \.self) { Text("\($0) s") }
-                    } label: { Label("Skip forward", systemImage: "goforward").tint(accent.color) }
+                    } label: { Label("Skip forward", systemImage: "goforward").tint(look.highlight) }
                     Picker(selection: $speed) {
                         ForEach(Player.speeds, id: \.self) { Text("\($0.formatted())×") }
-                    } label: { Label("Playback speed", systemImage: "gauge.with.dots.needle.67percent").tint(accent.color) }
+                    } label: { Label("Playback speed", systemImage: "gauge.with.dots.needle.67percent").tint(look.highlight) }
                 }
                 .tint(.secondary)       // grey values: coloured ones keep the old highlight colour when it changes
             } header: {
-                Text("Playback")
+                Text("Playback").quiet()
             } footer: {
-                Text("A book keeps the speed you choose for it in the player. This speed is for the others.")
+                Text("A book keeps the speed you choose for it in the player. This speed is for the others.").quiet()
             }
+            .themedRows()
             Section {
-                Toggle(isOn: $wifiOnly) { Label("Download on Wi-Fi only", systemImage: "wifi") }
+                Toggle(isOn: $wifiOnly) { Label("Download on Wi-Fi only", systemImage: "wifi").tint(look.highlight) }
+                    .tint(look.track ?? look.highlight)
                     .onChange(of: wifiOnly) { Task { await store.restartDownloads() } }
                 let used = store.storageUsed
                 LabeledContent { Text(used == 0 ? "None" : size(used)).monospacedDigit() } label: { Label("Storage used", systemImage: "internaldrive") }
@@ -491,19 +504,57 @@ struct SettingsView: View {
                         Text("Frees \(size(used)). Listening positions stay, and books can be downloaded again.")
                     }
             } header: {
-                Text("Downloads")
+                Text("Downloads").quiet()
             } footer: {
-                Text("Downloads carry on with the app closed or the phone locked. With Wi-Fi only on, they wait for Wi-Fi.")
+                Text("Downloads carry on with the app closed or the phone locked. With Wi-Fi only on, they wait for Wi-Fi.").quiet()
             }
-            Section("About") {
+            .themedRows()
+            Section(header: Text("About").quiet()) {
                 LabeledContent("App version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 LabeledContent("Jellyfin version", value: l.serverVersion)
                 Link("Privacy Policy", destination: Legal.privacy)
                 Link("Terms of Use", destination: Legal.terms)
                 Link("Help and support", destination: Legal.support)
             }
+            .themedRows()
         }
-        .miniPlayer(store.player, open: openPlayer)
+        .themedPage().miniPlayer(store.player, open: openPlayer)
         .navigationTitle("Settings")
+    }
+}
+
+/// The themes as small pages: a title in the theme's font over a bar like the player's.
+private struct ThemePicker: View {
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .caption) private var width = 68
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 8, alignment: .top)], spacing: 12) {
+            ForEach(Theme.allCases, id: \.self) { t in
+                let on = t == Look.shared.theme, sides = t.palettes, p = scheme == .dark ? sides?.dark : sides?.light
+                Button { Look.shared.theme = t } label: {
+                    VStack(spacing: 6) {
+                        VStack(spacing: 7) {
+                            Text("Aa").font(Look.title(t, .title3, 20)).foregroundStyle(p.map { Color(hex: $0.ink) } ?? .primary).dynamicTypeSize(.large).frame(height: 24)
+                            Capsule().fill(p.map { Color(hex: $0.accent) } ?? Look.shared.accent.color).frame(width: 28, height: 5)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(p.map { Color(hex: $0.page) } ?? Color(.systemGroupedBackground), in: .rect(cornerRadius: 12))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12)
+                                .strokeBorder(on ? Look.shared.highlight : p.map { Color(hex: $0.line) } ?? Color(.separator), lineWidth: on ? 2.5 : 1)
+                        }
+                        Text(t.name).font(.caption.weight(on ? .semibold : .regular))
+                            .foregroundStyle(on ? Look.shared.ink ?? .primary : Look.shared.sub ?? .secondary)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t.name).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain).accessibilityLabel("Theme")
     }
 }

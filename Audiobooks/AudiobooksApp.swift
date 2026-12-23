@@ -6,12 +6,12 @@ struct AudiobooksApp: App {
     @State private var store: Store
     @State private var unlock: Unlock
     @AppStorage("appearance") private var appearance = Appearance.system
-    @AppStorage("accent") private var accent = Accent.indigo
     @Environment(\.scenePhase) private var phase
 
     init() {
         let store = Store(), unlock = Unlock()
         (_store, _unlock) = (State(initialValue: store), State(initialValue: unlock))
+        Look.shared.dress()
         PlayIntent.run = { id, play in          // maybe with no screen yet, so this checks the lock itself
             guard play else { return store.player.pause() }
             await unlock.refresh()
@@ -30,7 +30,7 @@ struct AudiobooksApp: App {
             .task { await unlock.watch() }
             .onChange(of: phase) { if phase == .active { Task { await unlock.refresh() } } }
             .onChange(of: unlock.open, initial: true) { store.player.locked = !unlock.open }
-            .tint(accent.color)
+            .tint(Look.shared.highlight)
             .preferredColorScheme(appearance.scheme)
         }
     }

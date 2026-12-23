@@ -41,13 +41,19 @@ nonisolated struct Headphones: Shape {
     }
 }
 
+extension Color {
+    nonisolated init(hex: Int) {
+        self.init(red: Double(hex >> 16) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+    }
+}
+
 /// Light, dark, or whatever the iPhone is set to.
 enum Appearance: String, CaseIterable {
     case system, light, dark
     var scheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
 }
 
-/// The highlight colours to choose from.
+/// The highlight colours to choose from in the Standard theme.
 enum Accent: String, CaseIterable {
     case indigo, blue, teal, green, orange, red, pink
     var color: Color {
@@ -60,29 +66,6 @@ enum Accent: String, CaseIterable {
         case .red: .red
         case .pink: .pink
         }
-    }
-}
-
-/// A book's cover, or headphones on the highlight colour while it loads or when the server has none.
-/// With no size it's a square as big as the space allows.
-struct Cover: View {
-    let url: URL?
-    var size: CGFloat? = 56
-
-    var body: some View {
-        Color.clear
-            .frame(width: size, height: size)
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Image(systemName: "headphones").font(.system(size: (size ?? 220) * 0.38, weight: .semibold)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(.tint)
-                }
-            }
-            .clipShape(.rect(cornerRadius: size.map { $0 * 0.16 } ?? 24))
-            .accessibilityHidden(true)
     }
 }
 

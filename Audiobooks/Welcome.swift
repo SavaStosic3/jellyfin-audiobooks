@@ -1,14 +1,10 @@
 import SwiftUI
 
 extension Color {
-    /// The icon's indigo. The welcome and trial pages keep it whatever the highlight color is.
+    /// The icon's indigo. The welcome and trial pages keep it whatever the theme is.
     static let brand = Color(hex: 0x5B4BC4)
     fileprivate static let shelf = Color(hex: 0x4A3BA8), ink = Color(hex: 0x2B2560), paper = Color(hex: 0xF7F1E5)
     fileprivate static let coral = Color(hex: 0xE4674B), sun = Color(hex: 0xF2B84B), mint = Color(hex: 0x8FC7B5)
-
-    private init(hex: Int) {
-        self.init(red: Double(hex >> 16) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
-    }
 }
 
 /// The first page of the App Store version: what the app is, then the trial.

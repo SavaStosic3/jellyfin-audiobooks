@@ -268,7 +268,7 @@ final class Player {
             let loaded = b.id == bookId
             return Glance.Item(id: b.id, title: b.title, author: b.author, position: loaded ? position : b.positionSeconds,
                                duration: loaded ? duration : b.durationSeconds, hasCover: smallCover(b))
-        }, playing: playing && books.first?.id == bookId, speed: speed, accent: UserDefaults.standard.string(forKey: "accent") ?? "indigo")
+        }, playing: playing && books.first?.id == bookId, speed: speed, accent: Look.shared.widgetAccent)
         guard !shown.shows(new) else { return }
         shown = new
         new.save()

@@ -15,6 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Run the checks
-        run: swiftc -o "$RUNNER_TEMP/check" Audiobooks/Jellyfin.swift Audiobooks/Glance.swift scripts/check/main.swift && "$RUNNER_TEMP/check"
+        run: swiftc -o "$RUNNER_TEMP/check" Audiobooks/Jellyfin.swift Audiobooks/Glance.swift Audiobooks/Themes.swift scripts/check/main.swift && "$RUNNER_TEMP/check"
       - name: Build the app
         run: xcodebuild -project Audiobooks.xcodeproj -scheme Audiobooks -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

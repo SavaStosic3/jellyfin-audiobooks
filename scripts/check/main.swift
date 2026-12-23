@@ -1,5 +1,5 @@
 // Checks Audiobooks/Jellyfin.swift against the stand-in server in scripts/mock_jellyfin.py. From Audiobooks/:
-//   swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift Audiobooks/Glance.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
+//   swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift Audiobooks/Glance.swift Audiobooks/Themes.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
 import Foundation
 
 let mock = Process()
@@ -120,6 +120,16 @@ assert([0, 59, 60, 899, 900, 3600].map(Book.rewind(afterPause:)) == [0, 0, 5, 5,
 let chapters = [Chapter(title: "A", start: 0), Chapter(title: "B", start: 20), Chapter(title: "C", start: 40)]
 assert([0, 19, 19.6, 20, 45].map { Chapter.index(chapters, at: $0) } == [0, 0, 1, 1, 2])
 assert(Chapter.index([], at: 5) == nil)
+
+// Every theme's text is easy to read, in light and in dark, and a switch that's on shows its white knob.
+for theme in Theme.allCases where theme != .standard {
+    for p in [theme.palettes!.light, theme.palettes!.dark] {
+        for (a, b) in [(p.ink, p.page), (p.ink, p.card), (p.sub, p.page), (p.sub, p.card), (p.accent, p.page), (p.accent, p.card), (p.onAccent, p.accent)] {
+            assert(Palette.contrast(a, b) >= 4.5, "\(theme) \(String(a, radix: 16)) on \(String(b, radix: 16))")
+        }
+        assert(Palette.contrast(p.track, 0xFFFFFF) >= 2.5, "\(theme) switch")
+    }
+}
 
 // The free trial: 7 days, a part day counting as one.
 let began = Date(timeIntervalSince1970: 1_800_000_000)
