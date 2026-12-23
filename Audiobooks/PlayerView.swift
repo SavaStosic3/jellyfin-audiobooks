@@ -12,7 +12,7 @@ struct PlayerView: View {
 
     var body: some View {
         if let b = player.book {
-            let t = scrub ?? player.position
+            let t = scrub ?? player.position, look = Look.shared
             VStack(spacing: 22) {
                 HStack {
                     Button { dismiss() } label: {
@@ -27,24 +27,26 @@ struct PlayerView: View {
                     .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
                     .layoutPriority(-1)                    // shrinks first when big text needs the room
                 VStack(spacing: 4) {
-                    Text(b.title).font(.title2.bold()).multilineTextAlignment(.center).lineLimit(2)
-                    if !b.author.isEmpty { Text(b.author).foregroundStyle(.secondary).lineLimit(1) }
+                    Text(b.title).font(look.title(.title2, 22)).multilineTextAlignment(.center).lineLimit(2)
+                    if !b.author.isEmpty { Text(b.author).quiet().foregroundStyle(.secondary).lineLimit(1) }
                     if let i = player.chapterIndex, !player.chapters.isEmpty {
-                        Text(player.chapters[i].title).font(.subheadline.weight(.medium)).foregroundStyle(.tint).lineLimit(1)
+                        Text(player.chapters[i].title).font(.subheadline.weight(.medium)).foregroundStyle(look.highlight).lineLimit(1)
                             .accessibilityLabel("Chapter \(i + 1) of \(player.chapters.count), \(player.chapters[i].title)")
                     }
                 }
+                .inked()
                 VStack(spacing: 4) {
                     Slider(value: Binding(get: { t }, set: { scrub = $0 }), in: 0...max(player.duration, 1)) { editing in
                         if !editing, let s = scrub { player.seek(s); scrub = nil }
                     }
+                    .tint(look.highlight)
                     .accessibilityLabel("Position").accessibilityValue("\(clock(t)) of \(clock(player.duration))")
                     HStack {
                         Text(clock(t))
                         Spacer()
                         Text("-" + clock(player.duration - t))
                     }
-                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .font(.caption).monospacedDigit().quiet().foregroundStyle(.secondary)
                 }
                 HStack(spacing: 48) {
                     Button { player.skip(-Double(back)) } label: { Image(systemName: "gobackward.\(back)").font(.system(size: 34)) }
@@ -52,6 +54,7 @@ struct PlayerView: View {
                     Button { player.toggle() } label: {
                         Image(systemName: player.playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 78))
                     }
+                    .tint(look.highlight)
                     .accessibilityLabel(player.playing ? "Pause" : "Play")
                     Button { player.skip(Double(forward)) } label: { Image(systemName: "goforward.\(forward)").font(.system(size: 34)) }
                         .accessibilityLabel("Forward \(forward) seconds")
@@ -77,8 +80,9 @@ struct PlayerView: View {
                 }
             }
             .padding(.horizontal, 28).padding(.bottom, 8)
-            .presentationDragIndicator(.visible)
-            .sheet(isPresented: $showChapters) { ChaptersView(player: player) }
+            .tint(look.ink ?? look.highlight)            // a theme highlights only the play button and the place
+            .presentationDragIndicator(.visible).themedSheet()
+            .sheet(isPresented: $showChapters) { ChaptersView(player: player).tint(look.highlight) }
         }
     }
 
@@ -114,13 +118,15 @@ struct ChaptersView: View {
                         HStack {
                             Image(systemName: "speaker.wave.2.fill").font(.caption).foregroundStyle(.tint)
                                 .opacity(i == current ? 1 : 0).accessibilityHidden(true)
-                            Text(c.title).fontWeight(i == current ? .semibold : .regular).foregroundStyle(Color.primary)
+                            Text(c.title).fontWeight(i == current ? .semibold : .regular).foregroundStyle(Look.shared.ink ?? .primary)
                             Spacer()
-                            Text(clock(player.chapterEnd(i) - c.start)).monospacedDigit().foregroundStyle(Color.secondary)
+                            Text(clock(player.chapterEnd(i) - c.start)).monospacedDigit().foregroundStyle(Look.shared.sub ?? .secondary)
                         }
                     }
                     .accessibilityAddTraits(i == current ? .isSelected : [])
+                    .themedRows()
                 }
+                .themedPage()
                 .task {      // long books: start at the chapter you're in, once the sheet has settled at its half height
                     try? await Task.sleep(for: .milliseconds(50))
                     if let current { list.scrollTo(current, anchor: .center) }
@@ -129,7 +135,7 @@ struct ChaptersView: View {
             .navigationTitle("Chapters").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large]).themedSheet()
     }
 }
 
@@ -148,16 +154,17 @@ struct MiniPlayer: View {
 
     var body: some View {
         if let b = player.book {
+            let look = Look.shared
             HStack(spacing: 12) {
                 Cover(url: player.cover, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(b.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(b.title).font(look.title(.subheadline, 15)).lineLimit(1)
                     Text(player.chapterIndex.map { player.chapters[$0].title } ?? clock(player.position) + " of " + clock(player.duration))
-                        .font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                        .font(.caption).monospacedDigit().quiet().foregroundStyle(.secondary).lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityHint("Opens the player")
+                .accessibilityHint("Opens the player").inked()
                 Spacer(minLength: 0)
                 Button { player.toggle() } label: {
                     Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.title2).frame(width: 44, height: 44)
@@ -168,7 +175,8 @@ struct MiniPlayer: View {
             .overlay(alignment: .bottom) {
                 Bar(progress: player.duration > 0 ? player.position / player.duration : 0).padding(.horizontal, 16).padding(.bottom, 4)
             }
-            .background(.regularMaterial, in: .rect(cornerRadius: 16))
+            .background(look.card.map(AnyShapeStyle.init) ?? AnyShapeStyle(.regularMaterial), in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(look.line ?? .clear) }
             .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
             .contentShape(.rect)
             .onTapGesture(perform: open)

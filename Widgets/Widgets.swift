@@ -46,7 +46,7 @@ struct GlanceView: View {
             if let b = glance.books.first { content(b) } else { empty }
         }
         .foregroundStyle(.white)
-        .containerBackground(for: .widget) { Wash(id: glance.books.first?.id, accent: Accent(rawValue: glance.accent) ?? .indigo) }
+        .containerBackground(for: .widget) { Wash(id: glance.books.first?.id, accent: glance.accent) }
         .widgetURL(glance.books.first?.link)
     }
 
@@ -208,14 +208,14 @@ struct SmallCover: View {
 /// The widget's background: the cover's own colours, run together and dark enough for white text on any cover.
 struct Wash: View {
     let id: String?
-    let accent: Accent
+    let accent: String
 
     var body: some View {
         if let id, let tiny = Glance.cover(id).flatMap({ UIImage(contentsOfFile: $0.path(percentEncoded: false)) })?
             .preparingThumbnail(of: CGSize(width: 4, height: 4)) {
             Image(uiImage: tiny).resizable().interpolation(.high).overlay(.black.opacity(0.55))
         } else {
-            Rectangle().fill(accent.color.gradient).overlay(.black.opacity(0.3))
+            Rectangle().fill((Accent(rawValue: accent)?.color ?? Color(hex: Int(accent, radix: 16) ?? 0x5B4BC4)).gradient).overlay(.black.opacity(0.3))
         }
     }
 }

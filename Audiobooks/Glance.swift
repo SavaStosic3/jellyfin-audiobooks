@@ -16,7 +16,7 @@ nonisolated struct Glance: Codable, Equatable, Sendable {
     var books: [Item] = []
     var playing = false         // the first book
     var speed = 1.0
-    var accent = "indigo"
+    var accent = "indigo"       // an `Accent`, or a theme's as a hex color
     var date = Date.now         // when the positions were right
 
     /// The same later on: a playing book moves along without the app saying so.

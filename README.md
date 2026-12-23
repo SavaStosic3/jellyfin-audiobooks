@@ -24,7 +24,7 @@ talks to your server and nothing else: no other account, no ads, no tracking.
 - **Made for listening.** Chapters, a speed for each book, your choice of skip lengths, and lock screen controls.
 - **Widgets.** Your book on the Home Screen or Lock Screen, in six sizes: its cover, how much is left, and a play button.
 - **Sleep timer.** Set minutes, or stop at the end of the chapter. The sound fades out.
-- **Looks the way you like.** Light, dark or like your iPhone, in one of seven highlight colors. Large text and VoiceOver work too.
+- **Looks the way you like.** Six themes, each light and dark: Page, Linen, Tide, Plum, Lamplight and Reading Room. Or iOS's own look with one of seven highlight colors. Large text and VoiceOver work too.
 
 ## Get started
 
@@ -74,7 +74,7 @@ Sign in to `127.0.0.1:8096` with the test account at the top of the script. It n
 To run the checks on the Mac, against the same stand-in:
 
 ```bash
-swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift Audiobooks/Glance.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
+swiftc -o "$TMPDIR/audiobooks-check" Audiobooks/Jellyfin.swift Audiobooks/Glance.swift Audiobooks/Themes.swift scripts/check/main.swift && "$TMPDIR/audiobooks-check"
 ```
 
 To draw the app icon again after changing `AppMark` in `Style.swift`:
@@ -90,6 +90,7 @@ swiftc -o "$TMPDIR/audiobooks-icon" Audiobooks/Style.swift scripts/icon/main.swi
 | `Downloads.swift` | Background downloads and the files on disk |
 | `Player.swift` | Playback, lock screen controls and the sleep timer |
 | `Views.swift`, `PlayerView.swift`, `Style.swift` | The screens |
+| `Themes.swift`, `Look.swift` | The themes' colors and fonts, and how the screens get them |
 | `Widgets/Widgets.swift`, `Glance.swift` | The widgets, and what the app tells them |
 | `Unlock.swift`, `Welcome.swift` | The App Store version's welcome page, 7-day trial and one-time unlock. A copy you run from Xcode has nothing to buy |
 
