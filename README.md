@@ -26,6 +26,12 @@ talks to your server and nothing else: no other account, no ads, no tracking.
 - **Sleep timer.** Set minutes, or stop at the end of the chapter. The sound fades out.
 - **Looks the way you like.** Six themes, each light and dark: Page, Linen, Tide, Plum, Lamplight and Reading Room. Or iOS's own look with one of seven highlight colors. Large text and VoiceOver work too.
 
+<div align="center">
+
+<img src="docs/themes.png" width="800" alt="The library in the six themes: Page, Linen and Tide in light, then Plum, Lamplight and Reading Room in dark">
+
+</div>
+
 ## Get started
 
 You need a Mac with Xcode 26 or later, an iPhone on iOS 17 or later, and a Jellyfin server with a Books library.
