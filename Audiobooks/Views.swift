@@ -82,17 +82,56 @@ struct SignInView: View {
     }
 }
 
+/// The tabs at the bottom, and the player over them.
 struct LibraryView: View {
-    enum Shelf: String, CaseIterable { case all = "All", downloaded = "Downloaded", finished = "Finished", authors = "Authors" }
-
     let store: Store
-    @State private var shelf = Shelf.all
+    @State private var tab = Shelf.library
+    @State private var ids: [Shelf: UUID] = [:]
+    @State private var showPlayer = false
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        TabView(selection: $tab) {
+            ForEach(Shelf.allCases, id: \.self) { shelf in
+                ShelfView(store: store, shelf: shelf) { showPlayer = true }.id(ids[shelf])
+                    .tabItem { Label(shelf.rawValue, systemImage: shelf.symbol) }.tag(shelf)
+            }
+        }
+        // A tab that isn't showing keeps the last theme's title and lines, so it's made anew.
+        .onChange(of: Look.shared.theme) { for s in Shelf.allCases where s != tab { ids[s] = UUID() } }
+        .task { await store.refresh() }
+        .onChange(of: phase) { if phase == .active { Task { await store.refresh() } } }      // back from another app
+        .sheet(isPresented: $showPlayer) { PlayerView(player: store.player) }
+        .onOpenURL { url in         // a tap on a widget: its book, ready to play
+            let id = url.lastPathComponent
+            if id != store.player.bookId { store.player.pause(); store.player.open(id, play: false) }
+            showPlayer = store.player.bookId == id
+        }
+    }
+}
+
+enum Shelf: String, CaseIterable {
+    case library = "Library", downloaded = "Downloaded", finished = "Finished", authors = "Authors"
+
+    var symbol: String {
+        switch self {
+        case .library: "books.vertical"
+        case .downloaded: "arrow.down.circle"
+        case .finished: "checkmark.circle"
+        case .authors: "person.2"
+        }
+    }
+}
+
+/// One tab: its books or authors, with its own search and filters.
+struct ShelfView: View {
+    let store: Store
+    let shelf: Shelf
+    let openPlayer: () -> Void
     @State private var search = ""
     @State private var genre: String?
     @State private var author: String?
     @State private var series: String?          // a seriesId
-    @State private var showPlayer = false
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         let filtered = genre != nil || author != nil || series != nil
@@ -103,40 +142,38 @@ struct LibraryView: View {
                 && (search.isEmpty || [$0.title, $0.author, $0.series ?? ""].contains { $0.localizedStandardContains(search) })
         }
         let books = series == nil ? matching : Series.inOrder(matching)
-        let recent = shelf == .all && !filtered && search.isEmpty ? Book.recent(books) : []
+        let recent = shelf == .library && !filtered && search.isEmpty ? Book.recent(books) : []
         NavigationStack {
             List {
-                Section {
-                    Picker("Show", selection: $shelf) {
-                        ForEach(Shelf.allCases, id: \.self) { Text($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented).id(Look.shared.theme)
-                    if filtered {
-                        HStack {
-                            if let genre { chip(genre) { self.genre = nil } }
-                            if let author { chip(Author.title(author)) { self.author = nil } }
-                            if let s = Series.group(store.library.books).first(where: { $0.id == series }) { chip(s.name) { series = nil } }
+                if filtered || store.offline || store.error != nil {
+                    Section {
+                        if filtered {
+                            HStack {
+                                if let genre { chip(genre) { self.genre = nil } }
+                                if let author { chip(Author.title(author)) { self.author = nil } }
+                                if let s = Series.group(store.library.books).first(where: { $0.id == series }) { chip(s.name) { series = nil } }
+                            }
                         }
+                        if store.offline {
+                            Label("Offline. This is the list from your last visit.", systemImage: "wifi.slash")
+                                .font(.subheadline).foregroundStyle(.orange)
+                        }
+                        if let e = store.error { Text(e).font(.subheadline).foregroundStyle(.red) }
                     }
-                    if store.offline {
-                        Label("Offline. This is the list from your last visit.", systemImage: "wifi.slash")
-                            .font(.subheadline).foregroundStyle(.orange)
-                    }
-                    if let e = store.error { Text(e).font(.subheadline).foregroundStyle(.red) }
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                    .listRowSeparator(.hidden)
                 }
-                .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-                .listRowSeparator(.hidden)
                 if shelf == .authors {
                     ForEach(Author.group(books)) { a in
-                        NavigationLink { AuthorView(store: store, author: a.name) { showPlayer = true } } label: { GroupRow(title: Author.title(a.name), books: a.books) }
+                        NavigationLink { AuthorView(store: store, author: a.name, openPlayer: openPlayer) } label: { GroupRow(title: Author.title(a.name), books: a.books) }
                     }
                     .themedRows()
                 } else {
                     if !recent.isEmpty {
-                        Section(header: Text("Continue listening").quiet()) { ForEach(recent) { b in BookItem(store: store, book: b) { showPlayer = true } } }
+                        Section(header: Text("Continue listening").quiet()) { ForEach(recent) { b in BookItem(store: store, book: b, openPlayer: openPlayer) } }
                     }
                     Section {
-                        ForEach(books) { b in BookItem(store: store, book: b, inSeries: series != nil) { showPlayer = true } }
+                        ForEach(books) { b in BookItem(store: store, book: b, inSeries: series != nil, openPlayer: openPlayer) }
                     } header: {
                         if !recent.isEmpty { Text("All books").quiet() }
                     }
@@ -165,26 +202,21 @@ struct LibraryView: View {
                     }
                 }
             }
-            .listSectionSpacing(.compact).themedPage()
-            .miniPlayer(store.player) { showPlayer = true }
-            .searchable(text: $search, prompt: "Title or author")
+            .listSectionSpacing(.compact).contentMargins(.top, 8, for: .scrollContent)
+            .scrollContentBackground(.hidden)       // iOS 18 turns an empty list white
+            .background((Look.shared.page ?? Color(.systemGroupedBackground)).ignoresSafeArea())
+            .miniPlayer(store.player, open: openPlayer)
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title or author")
             .refreshable { await store.refresh() }
-            .task { await store.refresh() }
-            .onChange(of: phase) { if phase == .active { Task { await store.refresh() } } }      // back from another app
-            .navigationTitle("Library")
+            .navigationTitle(shelf.rawValue)
+            .toolbarTitleDisplayMode(.inlineLarge)      // .large opens shrunk on iOS 27, with the search always showing
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { filterMenu }
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { SettingsView(store: store) { showPlayer = true } } label: { Image(systemName: "gearshape") }
+                    NavigationLink { SettingsView(store: store, openPlayer: openPlayer) } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
             }
-        }
-        .sheet(isPresented: $showPlayer) { PlayerView(player: store.player) }
-        .onOpenURL { url in         // a tap on a widget: its book, ready to play
-            let id = url.lastPathComponent
-            if id != store.player.bookId { store.player.pause(); store.player.open(id, play: false) }
-            showPlayer = store.player.bookId == id
         }
     }
 
